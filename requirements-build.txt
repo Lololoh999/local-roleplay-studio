@@ -1,0 +1,4 @@
+# Build-time dependencies for build_launcher.py
+-r requirements.txt
+-r requirements-model-manager.txt
+pyinstaller>=6.22,<7

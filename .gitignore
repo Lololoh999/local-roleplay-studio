@@ -1,0 +1,37 @@
+.venv/
+.uv-cache/
+__pycache__/
+*.py[cod]
+*.log
+.env
+logs/
+tools/
+models/
+dist/
+build/
+vendor/
+*.spec
+*.gguf
+*.safetensors
+*.pth
+*.kcpps
+koboldcpp*.exe
+llama*.exe
+
+# Machine-local configuration (use config.example.json as a template).
+config.json
+config.json.bak
+
+# Local SQLite data, temp fallback, and character uploads.
+data/*.db
+data/*.db-*
+data/.tmp/
+data/webview_studio/
+static/avatars/*
+!static/avatars/.gitkeep
+
+# Generated images and test scratch directories are runtime data.
+data/images/*
+!data/images/.gitkeep
+tests/.tmp_work/
+github-repo/

@@ -1,0 +1,19 @@
+{
+  "ui_language": "ru",
+  "gpu_backend": "auto",
+  "stop_engines_on_studio_close": false,
+  "minimize_to_tray": true,
+  "ports": {
+    "koboldcpp": 5001,
+    "llama_server": 5002,
+    "comfyui": 8188,
+    "fastapi": 8000
+  },
+  "paths": {
+    "koboldcpp_exe": "",
+    "llama_exe": "",
+    "comfyui_path": "",
+    "rp_model": "",
+    "boorunl_model": ""
+  }
+}
