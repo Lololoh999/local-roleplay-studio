@@ -27,7 +27,7 @@ jobs:
 
       - name: Syntax check
         run: |
-          python -m py_compile main.py database.py kobold_api.py tagger_api.py comfy_api.py qwen_api.py launcher.py model_manager.py bootstrap.py build_launcher.py build_installer.py installer_wizard.py config_manager.py engine_launcher.py hf_client.py hardware.py tests/test_studio.py
+          python -m py_compile main.py database.py kobold_api.py tagger_api.py comfy_api.py qwen_api.py launcher.py launcher_ui.py model_manager.py bootstrap.py build_launcher.py build_installer.py installer_wizard.py config_manager.py engine_launcher.py hf_client.py hardware.py tests/test_studio.py
 
       - name: Run unit and integration tests
         run: python -m unittest discover -s tests -v

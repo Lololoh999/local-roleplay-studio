@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import http.client
 import importlib.util
+import math
 import queue
 import shutil
 import subprocess
@@ -22,6 +23,7 @@ import sys
 import threading
 import time
 import webbrowser
+from collections import deque
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Callable
@@ -51,11 +53,13 @@ from hf_client import (
 
 TARGET_ENGINE_KEYS = {
     "RP LLM": "rp_model",
+    "Тэггер промптов": "boorunl_model",
+    "Prompt Tagger": "boorunl_model",
     "BooruNL": "boorunl_model",
 }
 TARGET_ENGINE_LABELS = {
     "rp_model": "RP LLM",
-    "boorunl_model": "BooruNL",
+    "boorunl_model": "Prompt Tagger",
 }
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -158,12 +162,33 @@ TEXTS: dict[str, dict[str, str]] = {
         "tab_search": "Model Search",
         "tab_engines": "Engines",
         "tab_settings": "Settings",
+        "nav_home": "Home",
+        "nav_engines": "Engines",
+        "nav_search": "Models",
+        "nav_settings": "Settings",
+        "hero_ready": "Studio Ready",
+        "hero_running": "Engines Active",
+        "hero_summary_idle": "{count} engines configured · Port {port}",
+        "hero_summary_active": "{running} of {total} engines running · Port {port}",
+        "hero_telemetry": "System load · live",
+        "hero_see_engines": "See engines >",
+        "dial_title": "GPU placement",
+        "dial_desc_auto": "Auto-detects RTX CUDA / AMD Vulkan / CPU",
+        "dial_desc_cuda": "Forced NVIDIA RTX (CUDA 12.4)",
+        "dial_desc_vulkan": "Forced AMD / Intel (Vulkan)",
+        "dial_desc_cpu": "CPU-only inference mode",
+        "tiles_title": "Quick engines",
+        "tile_on": "ON",
+        "tile_off": "OFF",
+        "launch_card_title": "Open Studio",
+        "launch_card_desc": "Start FastAPI server & open the chat interface.",
+        "hw_detecting": "Detecting hardware...",
         "engine_koboldcpp": "KoboldCpp",
-        "engine_llama_server": "BooruNL (llama-server)",
+        "engine_llama_server": "Prompt Tagger (llama-server)",
         "engine_comfyui": "ComfyUI",
         "engine_fastapi": "FastAPI",
         "engine_rp": "RP LLM",
-        "engine_boorunl": "BooruNL",
+        "engine_boorunl": "Prompt Tagger",
         "search_header": "Search GGUF models on Hugging Face",
         "search_query": "Search query",
         "search_params": "Parameter range",
@@ -256,7 +281,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "ports_header": "Ports",
         "paths_header": "Executables and models",
         "port_koboldcpp": "KoboldCpp",
-        "port_llama_server": "BooruNL (llama-server)",
+        "port_llama_server": "Prompt Tagger (llama-server)",
         "port_comfyui": "ComfyUI",
         "port_fastapi": "FastAPI",
         "gpu_backend_label": "GPU backend",
@@ -264,7 +289,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "path_llama_exe": "llama.cpp (llama.exe)",
         "path_comfyui_path": "ComfyUI (main.py or .bat)",
         "path_rp_model": "RP LLM model (.gguf)",
-        "path_boorunl_model": "BooruNL model (.gguf)",
+        "path_boorunl_model": "Prompt Tagger model (.gguf)",
         "save_settings": "Save",
         "settings_saved_title": "Settings",
         "settings_saved": "Settings saved.",
@@ -352,12 +377,33 @@ TEXTS: dict[str, dict[str, str]] = {
         "tab_search": "Поиск моделей",
         "tab_engines": "Движки",
         "tab_settings": "Настройки",
+        "nav_home": "Главная",
+        "nav_engines": "Движки",
+        "nav_search": "Модели",
+        "nav_settings": "Настройки",
+        "hero_ready": "Студия готова",
+        "hero_running": "Движки активны",
+        "hero_summary_idle": "Настроено движков: {count} · Порт {port}",
+        "hero_summary_active": "Работает {running} из {total} движков · Порт {port}",
+        "hero_telemetry": "Нагрузка системы · live",
+        "hero_see_engines": "К движкам >",
+        "dial_title": "Режим GPU",
+        "dial_desc_auto": "Автовыбор: RTX CUDA / AMD Vulkan / CPU",
+        "dial_desc_cuda": "Принудительно NVIDIA RTX (CUDA 12.4)",
+        "dial_desc_vulkan": "Принудительно AMD / Intel (Vulkan)",
+        "dial_desc_cpu": "Только процессор (без GPU)",
+        "tiles_title": "Движки",
+        "tile_on": "ВКЛ",
+        "tile_off": "ВЫКЛ",
+        "launch_card_title": "Открыть студию",
+        "launch_card_desc": "Запустить FastAPI и открыть веб-чат.",
+        "hw_detecting": "Определение железа...",
         "engine_koboldcpp": "KoboldCpp",
-        "engine_llama_server": "BooruNL (llama-server)",
+        "engine_llama_server": "Тэггер промптов (llama-server)",
         "engine_comfyui": "ComfyUI",
         "engine_fastapi": "FastAPI",
         "engine_rp": "RP LLM",
-        "engine_boorunl": "BooruNL",
+        "engine_boorunl": "Тэггер промптов",
         "search_header": "Поиск GGUF-моделей на Hugging Face",
         "search_query": "Поисковый запрос",
         "search_params": "Диапазон параметров",
@@ -453,7 +499,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "ports_header": "Порты",
         "paths_header": "Исполняемые файлы и модели",
         "port_koboldcpp": "KoboldCpp",
-        "port_llama_server": "BooruNL (llama-server)",
+        "port_llama_server": "Тэггер (llama-server)",
         "port_comfyui": "ComfyUI",
         "port_fastapi": "FastAPI",
         "gpu_backend_label": "GPU-бэкенд",
@@ -461,7 +507,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "path_llama_exe": "llama.cpp (llama.exe)",
         "path_comfyui_path": "ComfyUI (main.py или .bat)",
         "path_rp_model": "Модель RP LLM (.gguf)",
-        "path_boorunl_model": "Модель BooruNL (.gguf)",
+        "path_boorunl_model": "Модель тэггера (.gguf)",
         "save_settings": "Сохранить",
         "settings_saved_title": "Настройки",
         "settings_saved": "Настройки сохранены.",
@@ -488,10 +534,10 @@ class ModelManagerApp(ctk.CTk):
         ctk.set_default_color_theme("blue")
         super().__init__()
 
-        self.title("Local AI Model & Engine Manager")
-        self.geometry("1280x860")
-        self.minsize(1060, 720)
-        self.configure(fg_color="#0f1116")
+        self.title("Local Roleplay Studio")
+        self.geometry("1280x840")
+        self.minsize(1100, 740)
+        self.configure(fg_color="#080c0a")
 
         self.language = "ru"
         self.config_manager = ConfigManager(config_path)
@@ -531,6 +577,17 @@ class ModelManagerApp(ctk.CTk):
         self._tray_active = False
         self._tray_menu: Any = None
         self._action_status: tuple[str, dict[str, Any]] | None = None
+        self._active_page = "home"
+        self._nav_buttons: dict[str, ctk.CTkButton] = {}
+        self._tile_frames: dict[str, ctk.CTkFrame] = {}
+        self._tile_state_labels: dict[str, ctk.CTkLabel] = {}
+        self._tile_port_labels: dict[str, ctk.CTkLabel] = {}
+        self._dial_pills: dict[str, ctk.CTkButton] = {}
+        self._hw_summary_text = ""
+        self._anim_phase = 0.0
+        self._cpu_history: deque[float] = deque([12.0] * 28, maxlen=28)
+        self._ram_history: deque[float] = deque([38.0] * 28, maxlen=28)
+        self._last_telemetry_at = 0.0
 
         self._configure_styles()
         self._build_ui()
@@ -543,6 +600,8 @@ class ModelManagerApp(ctk.CTk):
         self.after(100, self._drain_events)
         self.after(1000, self._poll_engine_statuses)
         self.after(250, self._show_startup_messages)
+        self.after(80, self._animate_dashboard)
+        self._probe_hardware_bg()
         self._start_tray()
 
     # ------------------------------------------------------------------
@@ -631,15 +690,19 @@ class ModelManagerApp(ctk.CTk):
             except Exception:
                 pass
 
-        for tab_key, frame in self._tab_frames.items():
-            old_name = self._tab_names[tab_key]
-            new_name = self._tr(f"tab_{tab_key}")
-            if old_name != new_name:
-                try:
-                    self.tabview.rename(old_name, new_name)
-                    self._tab_names[tab_key] = new_name
-                except Exception:
-                    pass
+        for tab_key, button in self._nav_buttons.items():
+            key_name = f"nav_{tab_key}"
+            try:
+                button.configure(text=self._tr(key_name))
+            except Exception:
+                pass
+
+        if hasattr(self, "dial_mode_desc"):
+            backend = str(
+                self.config_manager.data.get("gpu_backend", "auto")
+            ).casefold()
+            desc_key = f"dial_desc_{backend}" if backend in {"auto", "cuda", "vulkan", "cpu"} else "dial_desc_auto"
+            self.dial_mode_desc.configure(text=self._tr(desc_key))
 
         result_headings = {
             "repo": "col_repo",
@@ -689,26 +752,26 @@ class ModelManagerApp(ctk.CTk):
             pass
         style.configure(
             "Manager.Treeview",
-            background="#171a21",
-            fieldbackground="#171a21",
-            foreground="#e8ebf2",
+            background="#0d1411",
+            fieldbackground="#0d1411",
+            foreground="#e6f2ec",
             borderwidth=0,
-            rowheight=25,
+            rowheight=26,
         )
         style.map(
             "Manager.Treeview",
-            background=[("selected", "#314675")],
+            background=[("selected", "#194a34")],
             foreground=[("selected", "#ffffff")],
         )
         style.configure(
             "Manager.Treeview.Heading",
-            background="#252b36",
-            foreground="#e8ebf2",
+            background="#13201b",
+            foreground="#a7c4b5",
             relief="flat",
         )
         style.map(
             "Manager.Treeview.Heading",
-            background=[("active", "#303746")],
+            background=[("active", "#1b2e26")],
         )
 
     def _add_label(
@@ -768,70 +831,754 @@ class ModelManagerApp(ctk.CTk):
             label.configure(text=self._tr(key, **kwargs))
 
     def _build_ui(self) -> None:
-        self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(2, weight=1)
+        self.grid_columnconfigure(0, weight=0)
+        self.grid_columnconfigure(1, weight=1)
+        self.grid_rowconfigure(0, weight=1)
 
-        topbar = ctk.CTkFrame(self, fg_color="transparent")
-        topbar.grid(row=0, column=0, sticky="ew", padx=14, pady=(12, 4))
-        topbar.grid_columnconfigure(0, weight=1)
-        self._add_label(
-            topbar,
-            "app_title",
-            font=ctk.CTkFont(size=22, weight="bold"),
-            anchor="w",
-        ).grid(row=0, column=0, sticky="w")
-        self._add_label(topbar, "language_label").grid(
-            row=0, column=1, padx=(12, 6), sticky="e"
+        # Left vertical navigation rail (ABA-inspired)
+        rail = ctk.CTkFrame(
+            self,
+            width=84,
+            corner_radius=0,
+            fg_color="#0b100e",
+            border_width=1,
+            border_color="#16221d",
         )
+        rail.grid(row=0, column=0, sticky="nsew")
+        rail.grid_propagate(False)
+        rail.grid_rowconfigure(5, weight=1)
+
+        brand_badge = ctk.CTkLabel(
+            rail,
+            text="✦",
+            width=44,
+            height=44,
+            corner_radius=13,
+            fg_color="#143829",
+            text_color="#4ade80",
+            font=ctk.CTkFont(size=20, weight="bold"),
+        )
+        brand_badge.grid(row=0, column=0, padx=20, pady=(18, 22))
+
+        nav_items = [
+            ("home", "⌂", "nav_home"),
+            ("engines", "⚡", "nav_engines"),
+            ("search", "◎", "nav_search"),
+            ("settings", "⚙", "nav_settings"),
+        ]
+        for idx, (page_key, icon_glyph, i18n_key) in enumerate(nav_items, start=1):
+            btn = ctk.CTkButton(
+                rail,
+                text=self._tr(i18n_key),
+                width=68,
+                height=52,
+                corner_radius=12,
+                fg_color="transparent",
+                hover_color="#14221c",
+                text_color="#7e9489",
+                font=ctk.CTkFont(size=11, weight="bold"),
+                compound="top",
+                command=lambda k=page_key: self._select_page(k),
+            )
+            # Subtle icon prefix via label inside or concise glyph+label
+            btn.configure(text=f"{icon_glyph}\n{self._tr(i18n_key)}")
+            btn.grid(row=idx, column=0, padx=8, pady=5)
+            self._nav_buttons[page_key] = btn
+
+        bottom_rail = ctk.CTkFrame(rail, fg_color="transparent")
+        bottom_rail.grid(row=6, column=0, sticky="s", pady=(8, 16))
         self.language_combo = ctk.CTkComboBox(
-            topbar,
+            bottom_rail,
             values=["ru", "en"],
-            width=80,
+            width=64,
+            height=26,
+            fg_color="#121b17",
+            border_color="#1f3129",
+            button_color="#1a2c24",
             state="readonly",
             command=self._on_language_change,
         )
         self.language_combo.set(self.language)
-        self.language_combo.grid(row=0, column=2, sticky="e")
+        self.language_combo.pack(pady=(0, 8))
 
-        actionbar = ctk.CTkFrame(self, fg_color="transparent")
-        actionbar.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 4))
-        self.open_studio_button = self._add_button(
-            actionbar,
-            "open_studio",
-            self._open_studio,
-            width=190,
-            height=42,
-            font=ctk.CTkFont(size=15, weight="bold"),
-        )
-        self.open_studio_button.pack(side="left", padx=(0, 8))
-        self.auto_install_button = self._add_button(
-            actionbar,
-            "auto_install",
-            self._start_auto_install,
-            width=180,
-            height=42,
-        )
-        self.auto_install_button.pack(side="left")
-        self.action_status_label = ctk.CTkLabel(
-            actionbar,
-            text="",
-            anchor="w",
-            text_color="#9ea7b8",
-        )
-        self.action_status_label.pack(side="left", padx=(12, 0))
+        ver_row = ctk.CTkFrame(bottom_rail, fg_color="transparent")
+        ver_row.pack()
+        ctk.CTkLabel(
+            ver_row,
+            text="●",
+            text_color="#4ade80",
+            font=ctk.CTkFont(size=10),
+        ).pack(side="left", padx=(0, 4))
+        ctk.CTkLabel(
+            ver_row,
+            text="v0.9.1",
+            text_color="#677c72",
+            font=ctk.CTkFont(size=10),
+        ).pack(side="left")
 
-        self.tabview = ctk.CTkTabview(self)
-        self.tabview.grid(
-            row=2, column=0, sticky="nsew", padx=12, pady=(4, 12)
-        )
-        for tab_key in ("search", "engines", "settings"):
-            tab_name = self._tr(f"tab_{tab_key}")
-            self._tab_names[tab_key] = tab_name
-            self._tab_frames[tab_key] = self.tabview.add(tab_name)
+        # Main stacked page host
+        content_host = ctk.CTkFrame(self, fg_color="#080c0a", corner_radius=0)
+        content_host.grid(row=0, column=1, sticky="nsew", padx=0, pady=0)
+        content_host.grid_columnconfigure(0, weight=1)
+        content_host.grid_rowconfigure(0, weight=1)
 
+        for page_key in ("home", "search", "engines", "settings"):
+            frame = ctk.CTkFrame(
+                content_host,
+                fg_color="#080c0a",
+                corner_radius=0,
+            )
+            frame.grid(row=0, column=0, sticky="nsew", padx=16, pady=14)
+            self._tab_frames[page_key] = frame
+            self._tab_names[page_key] = page_key
+
+        self._build_home_page(self._tab_frames["home"])
         self._build_search_tab(self._tab_frames["search"])
         self._build_engines_tab(self._tab_frames["engines"])
         self._build_settings_tab(self._tab_frames["settings"])
+        self._select_page("home")
+
+    def _select_page(self, page_key: str) -> None:
+        frame = self._tab_frames.get(page_key)
+        if frame is None:
+            return
+        self._active_page = page_key
+        frame.tkraise()
+        for key, btn in self._nav_buttons.items():
+            active = key == page_key
+            btn.configure(
+                fg_color="#143225" if active else "transparent",
+                text_color="#6ee7b7" if active else "#7e9489",
+            )
+
+    def _build_home_page(self, frame: ctk.CTkFrame) -> None:
+        frame.grid_columnconfigure(0, weight=3)
+        frame.grid_columnconfigure(1, weight=0)
+        frame.grid_rowconfigure(0, weight=1)
+
+        # Left Hero Column
+        left_col = ctk.CTkFrame(frame, fg_color="transparent")
+        left_col.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
+        left_col.grid_columnconfigure(0, weight=1)
+        left_col.grid_rowconfigure(1, weight=1)
+
+        # Top Hero Status Bar
+        hero_top = ctk.CTkFrame(left_col, fg_color="transparent")
+        hero_top.grid(row=0, column=0, sticky="ew", pady=(2, 8))
+        hero_top.grid_columnconfigure(0, weight=1)
+
+        title_row = ctk.CTkFrame(hero_top, fg_color="transparent")
+        title_row.grid(row=0, column=0, sticky="w")
+        self.hero_dot = ctk.CTkLabel(
+            title_row,
+            text="●",
+            text_color="#4ade80",
+            font=ctk.CTkFont(size=22),
+        )
+        self.hero_dot.pack(side="left", padx=(0, 10))
+        self.hero_title_label = ctk.CTkLabel(
+            title_row,
+            text=self._tr("hero_ready"),
+            font=ctk.CTkFont(size=34, weight="bold"),
+            text_color="#f2faf6",
+        )
+        self.hero_title_label.pack(side="left")
+
+        sub_row = ctk.CTkFrame(hero_top, fg_color="transparent")
+        sub_row.grid(row=1, column=0, sticky="ew", pady=(4, 0))
+        sub_row.grid_columnconfigure(0, weight=1)
+        self.hero_subtitle_label = ctk.CTkLabel(
+            sub_row,
+            text=self._tr("hw_detecting"),
+            text_color="#a3b8ae",
+            font=ctk.CTkFont(size=13),
+            anchor="w",
+        )
+        self.hero_subtitle_label.grid(row=0, column=0, sticky="w")
+
+        self.auto_install_button = self._add_button(
+            hero_top,
+            "auto_install",
+            self._start_auto_install,
+            width=170,
+            height=38,
+            corner_radius=12,
+            fg_color="#121b17",
+            hover_color="#1a2c24",
+            border_width=1,
+            border_color="#23382e",
+            text_color="#c6dfd2",
+            font=ctk.CTkFont(size=12, weight="bold"),
+        )
+        self.auto_install_button.grid(row=0, column=1, rowspan=2, sticky="e")
+
+        # Animated Radar / Network Canvas
+        radar_card = ctk.CTkFrame(
+            left_col,
+            fg_color="#090e0c",
+            border_width=1,
+            border_color="#182620",
+            corner_radius=18,
+        )
+        radar_card.grid(row=1, column=0, sticky="nsew", pady=(2, 12))
+        radar_card.grid_columnconfigure(0, weight=1)
+        radar_card.grid_rowconfigure(0, weight=1)
+        self.radar_canvas = tk.Canvas(
+            radar_card,
+            bg="#090e0c",
+            highlightthickness=0,
+        )
+        self.radar_canvas.grid(row=0, column=0, sticky="nsew", padx=4, pady=4)
+
+        # Bottom Live Telemetry Sparkline Card
+        spark_card = ctk.CTkFrame(
+            left_col,
+            fg_color="#101714",
+            border_width=1,
+            border_color="#1b2923",
+            corner_radius=18,
+            height=155,
+        )
+        spark_card.grid(row=2, column=0, sticky="ew")
+        spark_card.grid_propagate(False)
+        spark_card.grid_columnconfigure(0, weight=1)
+        spark_card.grid_rowconfigure(1, weight=1)
+
+        spark_head = ctk.CTkFrame(spark_card, fg_color="transparent")
+        spark_head.grid(row=0, column=0, sticky="ew", padx=16, pady=(10, 2))
+        spark_head.grid_columnconfigure(0, weight=1)
+        self._add_label(
+            spark_head,
+            "hero_telemetry",
+            text_color="#9db5aa",
+            font=ctk.CTkFont(size=12, weight="bold"),
+            anchor="w",
+        ).grid(row=0, column=0, sticky="w")
+        self.telemetry_readout = ctk.CTkLabel(
+            spark_head,
+            text="CPU 0%  ·  RAM 0%",
+            text_color="#6ee7b7",
+            font=ctk.CTkFont(size=11, weight="bold"),
+        )
+        self.telemetry_readout.grid(row=0, column=1, padx=(0, 12))
+        see_btn = self._add_button(
+            spark_head,
+            "hero_see_engines",
+            lambda: self._select_page("engines"),
+            width=105,
+            height=24,
+            fg_color="transparent",
+            hover_color="#182721",
+            text_color="#8ab3a0",
+            font=ctk.CTkFont(size=11),
+        )
+        see_btn.grid(row=0, column=2, sticky="e")
+
+        self.spark_canvas = tk.Canvas(
+            spark_card,
+            bg="#101714",
+            highlightthickness=0,
+            height=105,
+        )
+        self.spark_canvas.grid(
+            row=1, column=0, sticky="nsew", padx=12, pady=(0, 10)
+        )
+
+        # Right Bento Column (3 stacked ABA cards)
+        right_col = ctk.CTkFrame(frame, fg_color="transparent", width=310)
+        right_col.grid(row=0, column=1, sticky="ns")
+        right_col.grid_propagate(False)
+        right_col.grid_columnconfigure(0, weight=1)
+        right_col.grid_rowconfigure(0, weight=1)
+        right_col.grid_rowconfigure(1, weight=0)
+        right_col.grid_rowconfigure(2, weight=0)
+
+        # Card 1: Rotary GPU Placement Dial
+        dial_card = ctk.CTkFrame(
+            right_col,
+            fg_color="#101714",
+            border_width=1,
+            border_color="#1b2923",
+            corner_radius=18,
+        )
+        dial_card.grid(row=0, column=0, sticky="nsew", pady=(0, 12))
+        dial_card.grid_columnconfigure(0, weight=1)
+
+        self._add_label(
+            dial_card,
+            "dial_title",
+            text_color="#9db5aa",
+            font=ctk.CTkFont(size=12, weight="bold"),
+            anchor="w",
+        ).grid(row=0, column=0, sticky="w", padx=16, pady=(12, 0))
+
+        self.dial_canvas = tk.Canvas(
+            dial_card,
+            bg="#101714",
+            highlightthickness=0,
+            height=158,
+            width=260,
+        )
+        self.dial_canvas.grid(row=1, column=0, pady=(2, 0))
+
+        self.dial_mode_title = ctk.CTkLabel(
+            dial_card,
+            text="AUTO",
+            font=ctk.CTkFont(size=20, weight="bold"),
+            text_color="#f2faf6",
+        )
+        self.dial_mode_title.grid(row=2, column=0, pady=(0, 2))
+
+        self.dial_mode_desc = ctk.CTkLabel(
+            dial_card,
+            text=self._tr("dial_desc_auto"),
+            text_color="#7e9489",
+            font=ctk.CTkFont(size=11),
+            wraplength=265,
+        )
+        self.dial_mode_desc.grid(row=3, column=0, padx=14, pady=(0, 8))
+
+        pills_row = ctk.CTkFrame(dial_card, fg_color="transparent")
+        pills_row.grid(row=4, column=0, pady=(0, 12))
+        for mode in ("auto", "cuda", "vulkan", "cpu"):
+            pill = ctk.CTkButton(
+                pills_row,
+                text=mode.upper(),
+                width=58,
+                height=26,
+                corner_radius=8,
+                font=ctk.CTkFont(size=10, weight="bold"),
+                command=lambda m=mode: self._on_dial_backend(m),
+            )
+            pill.pack(side="left", padx=3)
+            self._dial_pills[mode] = pill
+
+        # Card 2: 3 Quick-Toggle Engine Tiles
+        tiles_card = ctk.CTkFrame(
+            right_col,
+            fg_color="#101714",
+            border_width=1,
+            border_color="#1b2923",
+            corner_radius=18,
+        )
+        tiles_card.grid(row=1, column=0, sticky="ew", pady=(0, 12))
+        tiles_card.grid_columnconfigure((0, 1, 2), weight=1)
+
+        self._add_label(
+            tiles_card,
+            "tiles_title",
+            text_color="#9db5aa",
+            font=ctk.CTkFont(size=12, weight="bold"),
+            anchor="w",
+        ).grid(row=0, column=0, columnspan=3, sticky="w", padx=16, pady=(12, 8))
+
+        tile_defs = [
+            ("koboldcpp", "Kobold", "🧠"),
+            ("llama_server", "Tagger", "🏷"),
+            ("comfyui", "ComfyUI", "🎨"),
+        ]
+        for idx, (eng_key, short_name, glyph) in enumerate(tile_defs):
+            tile = ctk.CTkFrame(
+                tiles_card,
+                fg_color="#161f1b",
+                border_width=1,
+                border_color="#23342c",
+                corner_radius=14,
+                height=112,
+                cursor="hand2",
+            )
+            tile.grid(row=1, column=idx, sticky="nsew", padx=(12 if idx == 0 else 4, 12 if idx == 2 else 4), pady=(0, 14))
+            tile.grid_propagate(False)
+            tile.grid_columnconfigure(0, weight=1)
+
+            icon_lbl = ctk.CTkLabel(
+                tile, text=glyph, font=ctk.CTkFont(size=20), text_color="#b8d8c8"
+            )
+            icon_lbl.grid(row=0, column=0, pady=(12, 2))
+            state_lbl = ctk.CTkLabel(
+                tile,
+                text="OFF",
+                font=ctk.CTkFont(size=16, weight="bold"),
+                text_color="#d5e5dc",
+            )
+            state_lbl.grid(row=1, column=0)
+            name_lbl = ctk.CTkLabel(
+                tile,
+                text=short_name,
+                font=ctk.CTkFont(size=10),
+                text_color="#7e9489",
+            )
+            name_lbl.grid(row=2, column=0, pady=(0, 8))
+
+            for w in (tile, icon_lbl, state_lbl, name_lbl):
+                w.bind("<Button-1>", lambda _e, k=eng_key: self._on_tile_toggle(k))
+
+            self._tile_frames[eng_key] = tile
+            self._tile_state_labels[eng_key] = state_lbl
+            self._tile_port_labels[eng_key] = name_lbl
+
+        # Card 3: Open Studio Launch Card with Play circle
+        launch_card = ctk.CTkFrame(
+            right_col,
+            fg_color="#101714",
+            border_width=1,
+            border_color="#1b2923",
+            corner_radius=18,
+            height=178,
+        )
+        launch_card.grid(row=2, column=0, sticky="ew")
+        launch_card.grid_propagate(False)
+        launch_card.grid_columnconfigure(0, weight=1)
+        launch_card.grid_rowconfigure(2, weight=1)
+
+        ctk.CTkLabel(
+            launch_card,
+            text="✦",
+            font=ctk.CTkFont(size=22),
+            text_color="#6ee7b7",
+            anchor="w",
+        ).grid(row=0, column=0, sticky="w", padx=16, pady=(14, 2))
+
+        self._add_label(
+            launch_card,
+            "launch_card_title",
+            font=ctk.CTkFont(size=19, weight="bold"),
+            text_color="#f2faf6",
+            anchor="w",
+        ).grid(row=1, column=0, sticky="w", padx=16)
+
+        self._add_label(
+            launch_card,
+            "launch_card_desc",
+            font=ctk.CTkFont(size=12),
+            text_color="#89a195",
+            wraplength=195,
+            justify="left",
+            anchor="w",
+        ).grid(row=2, column=0, sticky="nw", padx=16, pady=(4, 0))
+
+        self.action_status_label = ctk.CTkLabel(
+            launch_card,
+            text="",
+            anchor="w",
+            text_color="#6ee7b7",
+            font=ctk.CTkFont(size=11),
+            wraplength=200,
+        )
+        self.action_status_label.grid(
+            row=3, column=0, sticky="sw", padx=16, pady=(0, 12)
+        )
+
+        self.open_studio_button = ctk.CTkButton(
+            launch_card,
+            text="▶",
+            width=54,
+            height=54,
+            corner_radius=27,
+            fg_color="#8ed8f8",
+            hover_color="#a9e4fc",
+            text_color="#07120e",
+            font=ctk.CTkFont(size=20, weight="bold"),
+            command=self._open_studio,
+        )
+        self.open_studio_button.place(relx=1.0, rely=1.0, x=-16, y=-16, anchor="se")
+
+    def _probe_hardware_bg(self) -> None:
+        def worker() -> None:
+            try:
+                from hardware import detect_hardware
+
+                report = detect_hardware()
+                gpu = (
+                    report.hardware.gpus[0].name
+                    if report.hardware.gpus
+                    else "CPU"
+                )
+                profile = report.recommendation.profile
+                summary = f"{gpu} · {profile}"
+            except Exception:
+                summary = ""
+            self.ui_queue.put(("hw_summary", summary))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_dial_backend(self, mode: str) -> None:
+        if mode not in {"auto", "cuda", "vulkan", "cpu"}:
+            return
+        self.config_manager.data["gpu_backend"] = mode
+        if hasattr(self, "gpu_backend_combo"):
+            self.gpu_backend_combo.set(mode)
+        try:
+            self.config_manager.save()
+        except ConfigError:
+            pass
+        self._apply_language()
+
+    def _on_tile_toggle(self, engine: str) -> None:
+        if self._engine_action_busy or self._bootstrap_active:
+            return
+        if self.engine_launcher.is_running(engine):
+            self._stop_one_engine(engine)
+        else:
+            self._start_one_engine(engine)
+
+    def _animate_dashboard(self) -> None:
+        if self._quitting:
+            return
+        self._anim_phase = (self._anim_phase + 0.06) % (2.0 * math.pi)
+        now = time.monotonic()
+        if now - self._last_telemetry_at >= 1.0:
+            self._last_telemetry_at = now
+            try:
+                import psutil
+
+                cpu = float(psutil.cpu_percent(interval=None))
+                ram = float(psutil.virtual_memory().percent)
+            except Exception:
+                cpu = 8.0
+                ram = 35.0
+            self._cpu_history.append(cpu)
+            self._ram_history.append(ram)
+            if hasattr(self, "telemetry_readout"):
+                self.telemetry_readout.configure(
+                    text=f"CPU {cpu:.0f}%  ·  RAM {ram:.0f}%"
+                )
+
+        if self._active_page == "home" and self.state() == "normal":
+            self._draw_radar()
+            self._draw_dial()
+            self._draw_sparkline()
+        self.after(55, self._animate_dashboard)
+
+    def _draw_radar(self) -> None:
+        canvas = getattr(self, "radar_canvas", None)
+        if canvas is None:
+            return
+        w = canvas.winfo_width()
+        h = canvas.winfo_height()
+        if w < 40 or h < 40:
+            return
+        canvas.delete("all")
+        cx, cy = w * 0.5, h * 0.52
+
+        # Perspective rings
+        ring_radii = [0.46, 0.36, 0.26, 0.16, 0.08]
+        for idx, factor in enumerate(ring_radii):
+            rx = w * factor
+            ry = h * factor * 0.78
+            color = "#113325" if idx < 3 else "#194d38"
+            canvas.create_oval(
+                cx - rx, cy - ry, cx + rx, cy + ry, outline=color, width=1
+            )
+
+        # Radial web spokes
+        spokes = 16
+        for i in range(spokes):
+            ang = (2 * math.pi * i) / spokes
+            ex = cx + math.cos(ang) * (w * 0.47)
+            ey = cy + math.sin(ang) * (h * 0.47 * 0.78)
+            canvas.create_line(cx, cy, ex, ey, fill="#102b20", width=1)
+
+        # Rotating orbital arcs around core
+        deg = math.degrees(self._anim_phase)
+        canvas.create_arc(
+            cx - 46,
+            cy - 34,
+            cx + 46,
+            cy + 34,
+            start=deg,
+            extent=115,
+            style="arc",
+            outline="#34d399",
+            width=2,
+        )
+        canvas.create_arc(
+            cx - 60,
+            cy - 44,
+            cx + 60,
+            cy + 44,
+            start=-deg * 1.4,
+            extent=90,
+            style="arc",
+            outline="#1e6b4c",
+            width=1.5,
+        )
+
+        # Central pulsing orb
+        pulse = 1.0 + 0.09 * math.sin(self._anim_phase * 2.0)
+        r_outer = 24 * pulse
+        r_inner = 14 * pulse
+        canvas.create_oval(
+            cx - r_outer,
+            cy - r_outer,
+            cx + r_outer,
+            cy + r_outer,
+            fill="#133d2c",
+            outline="#34d399",
+            width=1.5,
+        )
+        canvas.create_oval(
+            cx - r_inner,
+            cy - r_inner,
+            cx + r_inner,
+            cy + r_inner,
+            fill="#34d399",
+            outline="#a7f3d0",
+            width=1,
+        )
+
+        # 4 Engine beacons on perspective ellipse
+        ports = self.config_manager.data.get("ports", {})
+        nodes = [
+            ("koboldcpp", "KoboldCpp", -0.34, -0.22),
+            ("llama_server", self._tr("engine_boorunl"), 0.34, -0.22),
+            ("comfyui", "ComfyUI", -0.31, 0.25),
+            ("fastapi", "Studio", 0.31, 0.25),
+        ]
+        for idx, (eng_key, label, dx, dy) in enumerate(nodes):
+            nx = cx + w * dx
+            ny = cy + h * dy
+            running = self.engine_launcher.is_running(eng_key)
+            line_col = "#22855b" if running else "#153629"
+            canvas.create_line(cx, cy, nx, ny, fill=line_col, width=1.6 if running else 1)
+
+            if running:
+                t_pos = ((self._anim_phase / (2 * math.pi)) + idx * 0.25) % 1.0
+                px = nx + (cx - nx) * t_pos
+                py = ny + (cy - ny) * t_pos
+                canvas.create_oval(
+                    px - 3, py - 3, px + 3, py + 3, fill="#86efac", outline=""
+                )
+                rip = 14 + 8 * ((self._anim_phase + idx) % 1.0)
+                canvas.create_oval(
+                    nx - rip,
+                    ny - rip * 0.7,
+                    nx + rip,
+                    ny + rip * 0.7,
+                    outline="#2f9e6f",
+                    width=1,
+                )
+
+            fill_col = "#4ade80" if running else "#1c3b2e"
+            edge_col = "#bbf7d0" if running else "#2d5a46"
+            canvas.create_polygon(
+                nx,
+                ny - 10,
+                nx + 8,
+                ny,
+                nx,
+                ny + 10,
+                nx - 8,
+                ny,
+                fill=fill_col,
+                outline=edge_col,
+                width=1.2,
+            )
+            port = ports.get(eng_key, "?")
+            canvas.create_text(
+                nx,
+                ny + 18,
+                text=f"{label} :{port}",
+                fill="#c7ead8" if running else "#6e877b",
+                font=("Segoe UI", 9, "bold" if running else "normal"),
+            )
+
+    def _draw_dial(self) -> None:
+        canvas = getattr(self, "dial_canvas", None)
+        if canvas is None:
+            return
+        canvas.delete("all")
+        w, h = 260, 158
+        cx, cy = w * 0.5, h * 0.56
+        radius = 58
+        backend = str(
+            self.config_manager.data.get("gpu_backend", "auto")
+        ).casefold()
+        level_map = {"auto": 0.68, "cuda": 1.0, "vulkan": 0.82, "cpu": 0.35}
+        level = level_map.get(backend, 0.68)
+
+        ticks = 26
+        active_ticks = int(round(ticks * level))
+        for i in range(ticks):
+            # Sweep from 215 deg down to -35 deg
+            frac = i / (ticks - 1)
+            ang = math.radians(215 - frac * 250)
+            x1 = cx + math.cos(ang) * (radius - 6)
+            y1 = cy - math.sin(ang) * (radius - 6)
+            x2 = cx + math.cos(ang) * (radius + 4)
+            y2 = cy - math.sin(ang) * (radius + 4)
+            lit = i < active_ticks
+            canvas.create_line(
+                x1,
+                y1,
+                x2,
+                y2,
+                fill="#4ade80" if lit else "#203029",
+                width=2.5 if lit else 2,
+            )
+
+        # Glowing center knob
+        canvas.create_oval(
+            cx - 32,
+            cy - 32,
+            cx + 32,
+            cy + 32,
+            fill="#15241e",
+            outline="#2e5946",
+            width=2,
+        )
+        canvas.create_oval(
+            cx - 20,
+            cy - 20,
+            cx + 20,
+            cy + 20,
+            fill="#1b4332",
+            outline="#52e59a",
+            width=1.5,
+        )
+        glyph = "⚡" if backend in {"cuda", "vulkan"} else ("✦" if backend == "auto" else "🖥")
+        canvas.create_text(
+            cx, cy, text=glyph, fill="#b9f6d2", font=("Segoe UI", 14, "bold")
+        )
+
+        self.dial_mode_title.configure(text=backend.upper())
+        for m, pill in self._dial_pills.items():
+            selected = m == backend
+            pill.configure(
+                fg_color="#1c5c40" if selected else "#151f1b",
+                hover_color="#237451" if selected else "#1d2c26",
+                text_color="#ecfdf5" if selected else "#7e9489",
+            )
+
+    def _draw_sparkline(self) -> None:
+        canvas = getattr(self, "spark_canvas", None)
+        if canvas is None:
+            return
+        w = canvas.winfo_width()
+        h = canvas.winfo_height()
+        if w < 40 or h < 30:
+            return
+        canvas.delete("all")
+
+        # Subtle baseline grid
+        for frac in (0.25, 0.5, 0.75):
+            y = h * frac
+            canvas.create_line(0, y, w, y, fill="#16211c", width=1)
+
+        def draw_curve(values: deque[float], color: str, width: float) -> None:
+            pts: list[float] = []
+            n = len(values)
+            if n < 2:
+                return
+            for i, val in enumerate(values):
+                x = (i / (n - 1)) * (w - 8) + 4
+                clamped = max(2.0, min(98.0, val))
+                y = h - 8 - (clamped / 100.0) * (h - 16)
+                pts.extend([x, y])
+            canvas.create_line(*pts, fill=color, width=width, smooth=True)
+
+        draw_curve(self._ram_history, "#1d4f3a", 1.8)
+        draw_curve(self._cpu_history, "#4ade80", 2.4)
 
     # ------------------------------------------------------------------
     # Search tab
@@ -1936,6 +2683,50 @@ class ModelManagerApp(ctk.CTk):
         )
         self._update_engine_port_labels()
 
+        # Sync ABA Home tiles and hero header
+        for eng_key, tile in self._tile_frames.items():
+            on = running_states.get(eng_key, False)
+            tile.configure(
+                fg_color="#1a6e48" if on else "#161f1b",
+                border_color="#4ade80" if on else "#23342c",
+            )
+            lbl = self._tile_state_labels.get(eng_key)
+            if lbl is not None:
+                lbl.configure(
+                    text=self._tr("tile_on" if on else "tile_off"),
+                    text_color="#ffffff" if on else "#d5e5dc",
+                )
+
+        if hasattr(self, "hero_title_label"):
+            running_count = sum(1 for v in running_states.values() if v)
+            self.hero_title_label.configure(
+                text=self._tr("hero_running" if running_count else "hero_ready")
+            )
+            self.hero_dot.configure(
+                text_color="#4ade80" if running_count else "#34d399"
+            )
+            port = self.config_manager.data.get("ports", {}).get("fastapi", 8000)
+            base_summary = (
+                self._tr(
+                    "hero_summary_active",
+                    running=running_count,
+                    total=len(ENGINE_ORDER),
+                    port=port,
+                )
+                if running_count
+                else self._tr(
+                    "hero_summary_idle",
+                    count=len(ENGINE_ORDER),
+                    port=port,
+                )
+            )
+            full_sub = (
+                f"{base_summary}  ·  {self._hw_summary_text}"
+                if self._hw_summary_text
+                else base_summary
+            )
+            self.hero_subtitle_label.configure(text=full_sub)
+
     def _update_engine_port_labels(self) -> None:
         if not hasattr(self, "engine_port_labels"):
             return
@@ -2019,7 +2810,7 @@ class ModelManagerApp(ctk.CTk):
                 "bootstrap_first_run" if first_run else "bootstrap_started"
             )
         )
-        self.tabview.set(self._tab_names["engines"])
+        self._select_page("engines")
 
         def worker() -> None:
             try:
@@ -2621,6 +3412,9 @@ class ModelManagerApp(ctk.CTk):
             self._handle_studio_exit(event[1], event[2], event[3])
         elif kind == "tray":
             self._handle_tray_action(event[1])
+        elif kind == "hw_summary":
+            self._hw_summary_text = str(event[1] or "")
+            self._refresh_engine_statuses()
 
     def _poll_engine_statuses(self) -> None:
         self._refresh_engine_statuses()
@@ -2682,10 +3476,16 @@ def _run_studio_window(
         print("Missing Studio URL.", file=sys.stderr)
         return 2
     try:
+        from launcher_ui import ensure_writable_temp
+
+        ensure_writable_temp()
         import webview
 
         if storage_path:
             Path(storage_path).mkdir(parents=True, exist_ok=True)
+            import os
+
+            os.environ["WEBVIEW2_USER_DATA_FOLDER"] = str(storage_path)
         webview.create_window(
             "Local Roleplay Studio",
             url,
@@ -2768,11 +3568,28 @@ def main() -> None:
         action="store_true",
         help=argparse.SUPPRESS,
     )
+    parser.add_argument(
+        "--tk",
+        action="store_true",
+        help="Use the legacy CustomTkinter desktop UI instead of WebView2",
+    )
     args = parser.parse_args()
     if args.studio_window:
         raise SystemExit(_run_studio_window(args.url, args.storage_path))
     if args.tray_selftest:
         raise SystemExit(_run_tray_selftest())
+    if not args.tk:
+        try:
+            from launcher_ui import run_webview_launcher
+
+            raise SystemExit(run_webview_launcher(config_path=args.config))
+        except SystemExit:
+            raise
+        except Exception as exc:
+            print(
+                f"WebView2 launcher unavailable ({exc}); falling back to Tk.",
+                file=sys.stderr,
+            )
     app = ModelManagerApp(config_path=args.config)
     app.mainloop()
 

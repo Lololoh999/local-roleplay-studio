@@ -58,6 +58,7 @@ HIDDEN_IMPORTS = [
     "engine_launcher",
     "hf_client",
     "hardware",
+    "launcher_ui",
     "webview.platforms.winforms",
     "webview.platforms.edgechromium",
     "clr",
@@ -77,6 +78,7 @@ EXTERNAL_PROJECT_MODULES = [
     "engine_launcher.py",
     "hf_client.py",
     "bootstrap.py",
+    "launcher_ui.py",
     "model_manager.py",
 ]
 
@@ -120,7 +122,10 @@ def _write_icon(path: Path) -> None:
     )
 
 
-def _pyinstaller_command(icon_path: Path | None) -> list[str]:
+def _pyinstaller_command(
+    icon_path: Path | None,
+    dist_root: Path = DIST_ROOT,
+) -> list[str]:
     command = [
         sys.executable,
         "-m",
@@ -132,7 +137,7 @@ def _pyinstaller_command(icon_path: Path | None) -> list[str]:
         "--name",
         APP_NAME,
         "--distpath",
-        str(DIST_ROOT),
+        str(dist_root),
         "--workpath",
         str(WORK_DIR),
         "--specpath",
@@ -148,58 +153,58 @@ def _pyinstaller_command(icon_path: Path | None) -> list[str]:
     return command
 
 
-def _copy_external_assets() -> None:
+def _copy_external_assets(app_dir: Path = APP_DIR) -> None:
     for name in EXTERNAL_PROJECT_MODULES:
         source = ROOT / name
         if not source.is_file():
             raise FileNotFoundError(f"Required project module missing: {source}")
-        shutil.copy2(source, APP_DIR / name)
+        shutil.copy2(source, app_dir / name)
 
     for name in EXTERNAL_REQUIREMENT_FILES:
         source = ROOT / name
         if not source.is_file():
             raise FileNotFoundError(f"Required requirements file missing: {source}")
-        shutil.copy2(source, APP_DIR / name)
+        shutil.copy2(source, app_dir / name)
 
     readme = ROOT / "README.md"
     if readme.is_file():
-        shutil.copy2(readme, APP_DIR / "README.md")
+        shutil.copy2(readme, app_dir / "README.md")
 
     license_file = ROOT / "LICENSE"
     if license_file.is_file():
-        shutil.copy2(license_file, APP_DIR / "LICENSE")
+        shutil.copy2(license_file, app_dir / "LICENSE")
 
     workflows = ROOT / "workflows"
     if not (workflows / "default_workflow.json").is_file():
         raise FileNotFoundError("workflows/default_workflow.json is missing")
-    shutil.copytree(workflows, APP_DIR / "workflows", dirs_exist_ok=True)
+    shutil.copytree(workflows, app_dir / "workflows", dirs_exist_ok=True)
 
     static = ROOT / "static"
     if not (static / "index.html").is_file():
         raise FileNotFoundError("static/index.html is missing")
     shutil.copytree(
         static,
-        APP_DIR / "static",
+        app_dir / "static",
         dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("avatars"),
     )
 
-    config_path = APP_DIR / "config.json"
+    config_path = app_dir / "config.json"
     config_path.write_text(
         json.dumps(_release_config(), ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 
 
-def _verify_release() -> None:
+def _verify_release(app_dir: Path = APP_DIR) -> None:
     expected = [
-        APP_DIR / "LocalRoleplayLauncher.exe",
-        APP_DIR / "config.json",
-        APP_DIR / "workflows" / "default_workflow.json",
-        APP_DIR / "static" / "index.html",
-        APP_DIR / "main.py",
-        APP_DIR / "requirements.txt",
-        APP_DIR / "requirements-model-manager.txt",
+        app_dir / "LocalRoleplayLauncher.exe",
+        app_dir / "config.json",
+        app_dir / "workflows" / "default_workflow.json",
+        app_dir / "static" / "index.html",
+        app_dir / "main.py",
+        app_dir / "requirements.txt",
+        app_dir / "requirements-model-manager.txt",
     ]
     missing = [str(path) for path in expected if not path.exists()]
     if missing:
@@ -208,19 +213,19 @@ def _verify_release() -> None:
         )
 
     config = json.loads(
-        (APP_DIR / "config.json").read_text(encoding="utf-8")
+        (app_dir / "config.json").read_text(encoding="utf-8")
     )
     if any(str(value).strip() for value in config.get("paths", {}).values()):
         raise RuntimeError("Release config.json must not contain machine paths.")
 
     forbidden: list[str] = []
-    for path in APP_DIR.rglob("*"):
+    for path in app_dir.rglob("*"):
         if path.is_dir():
             continue
         if path.suffix.casefold() in {".gguf", ".safetensors"}:
             forbidden.append(str(path))
             continue
-        relative = path.relative_to(APP_DIR).as_posix().casefold()
+        relative = path.relative_to(app_dir).as_posix().casefold()
         if (
             relative.startswith("data/")
             or relative.startswith("logs/")
@@ -228,10 +233,10 @@ def _verify_release() -> None:
         ):
             forbidden.append(str(path))
     for name in ("data", "logs"):
-        if (APP_DIR / name).exists():
-            forbidden.append(str(APP_DIR / name))
-    if (APP_DIR / "static" / "avatars").exists():
-        forbidden.append(str(APP_DIR / "static" / "avatars"))
+        if (app_dir / name).exists():
+            forbidden.append(str(app_dir / name))
+    if (app_dir / "static" / "avatars").exists():
+        forbidden.append(str(app_dir / "static" / "avatars"))
     if forbidden:
         raise RuntimeError(
             "Release contains forbidden user/binary data:\n  "
@@ -239,7 +244,9 @@ def _verify_release() -> None:
         )
 
 
-def main() -> int:
+def main(dist_root: Path | None = None) -> int:
+    target_dist = dist_root or DIST_ROOT
+    app_dir = target_dist / APP_NAME
     try:
         import PyInstaller
     except ImportError:
@@ -252,6 +259,7 @@ def main() -> int:
     print(f"PyInstaller {getattr(PyInstaller, '__version__', '?')}")
 
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
+    target_dist.mkdir(parents=True, exist_ok=True)
     try:
         tempfile.gettempdir()
     except FileNotFoundError:
@@ -262,13 +270,13 @@ def main() -> int:
         os.environ["TMPDIR"] = str(fallback_tmp)
         tempfile.tempdir = str(fallback_tmp)
     # Remove only our own output folder; other dist artifacts are left alone.
-    if APP_DIR.exists():
-        shutil.rmtree(APP_DIR)
+    if app_dir.exists():
+        shutil.rmtree(app_dir)
 
     icon_path = BUILD_DIR / "local_roleplay_launcher.ico"
     _write_icon(icon_path)
     print("Building LocalRoleplayLauncher (onedir) ...")
-    result = subprocess.run(_pyinstaller_command(icon_path), check=False)
+    result = subprocess.run(_pyinstaller_command(icon_path, target_dist), check=False)
     if result.returncode != 0:
         print(
             f"PyInstaller failed with exit code {result.returncode}.",
@@ -276,18 +284,18 @@ def main() -> int:
         )
         return result.returncode
 
-    if not APP_DIR.is_dir():
-        print(f"PyInstaller did not create {APP_DIR}.", file=sys.stderr)
+    if not app_dir.is_dir():
+        print(f"PyInstaller did not create {app_dir}.", file=sys.stderr)
         return 1
 
-    _copy_external_assets()
-    _verify_release()
+    _copy_external_assets(app_dir)
+    _verify_release(app_dir)
     total = sum(
-        path.stat().st_size for path in APP_DIR.rglob("*") if path.is_file()
+        path.stat().st_size for path in app_dir.rglob("*") if path.is_file()
     )
     print("Release ready:")
-    print(f"  {APP_DIR / 'LocalRoleplayLauncher.exe'}")
-    print(f"  {APP_DIR}")
+    print(f"  {app_dir / 'LocalRoleplayLauncher.exe'}")
+    print(f"  {app_dir}")
     print(f"  {total / (1024 * 1024):.1f} MB")
     return 0
 

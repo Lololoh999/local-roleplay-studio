@@ -788,6 +788,8 @@ async def api_health(request: Request) -> dict[str, Any]:
 @app.get("/api/ui-config", tags=["system"], summary="Frontend UI preferences")
 async def ui_config() -> dict[str, Any]:
     ui_language = "ru"
+    rp_model_name = ""
+    tagger_model_name = ""
     config_path = PROJECT_ROOT / "config.json"
     if config_path.is_file():
         try:
@@ -795,12 +797,21 @@ async def ui_config() -> dict[str, Any]:
             lang = str(raw.get("ui_language", "")).strip().casefold()
             if lang in {"ru", "en"}:
                 ui_language = lang
+            paths = raw.get("paths") or {}
+            rp_raw = str(paths.get("rp_model", "") or "").strip()
+            tg_raw = str(paths.get("boorunl_model", "") or "").strip()
+            if rp_raw:
+                rp_model_name = Path(rp_raw).stem
+            if tg_raw:
+                tagger_model_name = Path(tg_raw).stem
         except (OSError, ValueError):
             pass
     return {
         "ui_language": ui_language,
         "streaming": STREAM_CHAT,
         "version": APP_VERSION,
+        "rp_model_name": rp_model_name,
+        "tagger_model_name": tagger_model_name,
     }
 
 

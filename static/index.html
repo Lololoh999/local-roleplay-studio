@@ -1,82 +1,263 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru" data-theme="violet">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
-  <title>Local Roleplay Studio</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236e8cff'/%3E%3Cpath d='M18 46V18h13c7 0 11 3.6 11 9.4 0 4.6-2.7 7.6-7.2 8.7L44 46h-8l-7.5-9.5H26V46h-8Zm8-16h4.3c2.6 0 4-1.1 4-3.2 0-2-1.4-3-4-3H26v6.2Z' fill='white'/%3E%3C/svg%3E">
+  <title>KoboldRP — Local AI Roleplay</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23c4b5fd'/%3E%3Cstop offset='100%25' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='%230c0d1c'/%3E%3Cpath d='M32 10l5.4 16.6L54 32l-16.6 5.4L32 54l-5.4-16.6L10 32l16.6-5.4L32 10z' fill='url(%23g)'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <div class="app">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">R</div>
-        <div class="brand-copy">
-          <h1>Local Roleplay Studio</h1>
-          <p id="brandTagline">Your cast, your stories, your GPU</p>
-        </div>
-      </div>
-      <div class="topbar-controls">
-        <button id="langToggle" class="ghost-button lang-toggle" type="button" title="Switch interface language">EN</button>
-        <div id="connectionStatus" class="connection is-idle" role="status" aria-live="polite">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span id="connectionLabel">Idle</span>
-        </div>
-      </div>
-    </header>
+  <!-- Ambient bloom lighting & delicate floating particles -->
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+    <canvas id="particleCanvas" class="particle-canvas"></canvas>
+  </div>
 
-    <main class="workspace">
-      <aside class="panel sidebar" aria-labelledby="charactersTitle">
-        <header class="panel-head sidebar-head">
+  <div class="kobold-shell">
+    <!-- ==================== LEFT VERTICAL SIDEBAR ==================== -->
+    <aside class="nav-sidebar" aria-label="Main navigation">
+      <div class="brand-row">
+        <div class="star-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2l2.35 6.85L21 11.2l-6.65 2.35L12 20.4l-2.35-6.85L3 11.2l6.65-2.35L12 2z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">KoboldRP</span>
+          <span class="brand-sub" id="brandTagline">Local Roleplay</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="sidebarNav">
+        <div class="nav-active-pill" id="navActivePill" aria-hidden="true"></div>
+
+        <button class="nav-item is-active" type="button" data-nav="chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a8 8 0 0 1-8 8H7l-4 3 1.4-4.5A8 8 0 1 1 21 12z"/>
+          </svg>
+          <span data-krp-i18n="nav_chat">Chat</span>
+        </button>
+
+        <button class="nav-item" type="button" data-nav="characters">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="9" cy="8" r="3.5"/>
+            <path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/>
+            <circle cx="17" cy="9.5" r="2.5"/>
+            <path d="M17 14c2.4.2 4 1.8 4 4"/>
+          </svg>
+          <span data-krp-i18n="nav_characters">Characters</span>
+        </button>
+
+        <button class="nav-item" type="button" data-nav="gallery">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="3"/>
+            <circle cx="8.5" cy="9.5" r="1.6"/>
+            <path d="m4 17 5-5 4 4 3-2.5L20 17"/>
+          </svg>
+          <span data-krp-i18n="nav_gallery">Gallery</span>
+        </button>
+
+        <button class="nav-item" type="button" data-nav="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.2.64.8 1.07 1.51 1.09H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span data-krp-i18n="nav_settings">Settings</span>
+        </button>
+
+        <button class="nav-item" type="button" data-nav="about">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 16v-4M12 8h.01"/>
+          </svg>
+          <span data-krp-i18n="nav_about">About</span>
+        </button>
+      </nav>
+
+      <div class="local-mode-card">
+        <div class="local-mode-top">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="16" height="16">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+          </svg>
+          <span class="local-dot" aria-hidden="true"></span>
+          <strong data-krp-i18n="local_mode_title">Local Mode</strong>
+        </div>
+        <p data-krp-i18n="local_mode_desc">All data stays on your PC</p>
+      </div>
+    </aside>
+
+    <!-- ==================== CENTRAL CHARACTER SHOWCASE + OVERLAY VIEWS ==================== -->
+    <main class="main-stage">
+      <section class="showcase-area" aria-label="Character showcase">
+        <!-- Seamless blended character illustration -->
+        <div class="showcase-art-wrap">
+          <img id="showcaseImage" class="showcase-image" src="/static/assets/elf_showcase.jpg" alt="Character showcase" />
+          <div class="showcase-vignette" aria-hidden="true"></div>
+        </div>
+
+        <div class="showcase-badge" id="showcaseBadge">
+          <div class="showcase-badge-dot"></div>
           <div>
-            <span class="eyebrow">Your cast</span>
-            <h2 id="charactersTitle">Characters</h2>
+            <div class="showcase-badge-name" id="showcaseName">Elara</div>
+            <div class="showcase-badge-sub" id="showcaseMood" data-krp-i18n="showcase_default_mood">Morning café · Warm sunrise</div>
           </div>
-          <span id="characterCount" class="count">0</span>
-        </header>
-
-        <div id="sidebarStatus" class="sidebar-status" role="status" aria-live="polite">Loading cast…</div>
-        <div id="characterList" class="character-list"></div>
-
-        <div class="sidebar-footer">
-          <button id="openCreateModal" class="create-button" type="button">
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none">
-              <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
-            </svg>
-            <span>Create Character</span>
-          </button>
         </div>
-      </aside>
 
-      <section class="panel chat-panel" aria-labelledby="chatTitle">
-        <header class="panel-head chat-head">
+        <!-- Cross-dissolving stage panel: Characters -->
+        <div class="stage-overlay" id="overlayCharacters" data-overlay="characters">
+          <div class="glass-panel overlay-inner">
+            <header class="overlay-head">
+              <div>
+                <span class="eyebrow">Your cast</span>
+                <h2 id="charactersTitle">Characters</h2>
+              </div>
+              <div class="overlay-head-actions">
+                <span id="characterCount" class="count-pill">0</span>
+                <button id="openCreateModal" class="glow-purple-btn" type="button">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M12 5v14M5 12h14"/>
+                  </svg>
+                  <span>Create Character</span>
+                </button>
+              </div>
+            </header>
+            <div id="sidebarStatus" class="sidebar-status" role="status" aria-live="polite">Loading cast…</div>
+            <div id="characterList" class="character-list"></div>
+          </div>
+        </div>
+
+        <!-- Cross-dissolving stage panel: Gallery -->
+        <div class="stage-overlay" id="overlayGallery" data-overlay="gallery">
+          <div class="glass-panel overlay-inner">
+            <header class="overlay-head">
+              <div>
+                <span class="eyebrow">Scene renders</span>
+                <h2 id="galleryTitle">Gallery</h2>
+              </div>
+              <span id="imageCount" class="count-pill">0 images</span>
+            </header>
+            <div id="gallery" class="gallery-scroll">
+              <div id="galleryGrid" class="gallery-grid"></div>
+              <div id="galleryEmpty" class="gallery-empty">
+                <img class="gallery-preview-sample" src="/static/assets/elf_terrace.jpg" alt="Sample terrace scene" />
+                <p data-krp-i18n="no_scenes_yet">No scenes yet</p>
+                <span data-krp-i18n="no_scenes_hint">Toggle the camera icon in chat to render a scene with ComfyUI.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cross-dissolving stage panel: Settings -->
+        <div class="stage-overlay" id="overlaySettings" data-overlay="settings">
+          <div class="glass-panel overlay-inner">
+            <header class="overlay-head">
+              <div>
+                <span class="eyebrow">Preferences</span>
+                <h2 data-krp-i18n="settings_title">Studio Settings</h2>
+              </div>
+            </header>
+            <div class="settings-cards">
+              <div class="mini-glass-card">
+                <div>
+                  <strong data-krp-i18n="pref_theme">Visual Theme</strong>
+                  <p data-krp-i18n="pref_theme_desc">Switch glassmorphism accent palette</p>
+                </div>
+                <button id="themeToggle" class="ghost-pill" type="button">
+                  <span class="theme-swatch" aria-hidden="true"></span>
+                  <span id="themeLabel">Kobold Violet</span>
+                </button>
+              </div>
+              <div class="mini-glass-card">
+                <div>
+                  <strong data-krp-i18n="pref_lang">Interface Language</strong>
+                  <p data-krp-i18n="pref_lang_desc">English / Русский</p>
+                </div>
+                <button id="langToggle" class="ghost-pill" type="button">RU</button>
+              </div>
+              <div class="mini-glass-card">
+                <div>
+                  <strong data-krp-i18n="pref_model">Active RP Model</strong>
+                  <p id="settingsModelName">Local LLM (KoboldCpp)</p>
+                </div>
+                <span class="status-tag-green" data-krp-i18n="local_badge">Local</span>
+              </div>
+              <div class="mini-glass-card">
+                <div>
+                  <strong data-krp-i18n="pref_tagger">Scene Tagger</strong>
+                  <p id="settingsTaggerName">Prompt Tagger (llama-server)</p>
+                </div>
+                <span class="status-tag-violet">GGUF</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cross-dissolving stage panel: About -->
+        <div class="stage-overlay" id="overlayAbout" data-overlay="about">
+          <div class="glass-panel overlay-inner about-inner">
+            <div class="about-hero">
+              <div class="star-logo lg">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2l2.35 6.85L21 11.2l-6.65 2.35L12 20.4l-2.35-6.85L3 11.2l6.65-2.35L12 2z"/>
+                </svg>
+              </div>
+              <h2>KoboldRP</h2>
+              <p class="about-ver">v1.0.0 · Local AI Roleplay Studio</p>
+            </div>
+            <div class="mini-glass-card column">
+              <p data-krp-i18n="about_desc">
+                100% private local roleplay platform powered by KoboldCpp, llama.cpp prompt tagging, and ComfyUI scene generation. All chats, memories, characters, and generated illustrations stay solely on your PC.
+              </p>
+            </div>
+            <div class="about-scene-strip">
+              <img src="/static/assets/elf_terrace.jpg" alt="Café terrace sunrise" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== RIGHT TRANSLUCENT CHAT PANEL ==================== -->
+      <section class="glass-panel chat-panel" aria-labelledby="chatTitle">
+        <header class="chat-head">
           <div class="active-character">
             <div id="chatAvatar" class="avatar avatar-lg fallback" aria-hidden="true">?</div>
             <div class="active-character-copy">
-              <span id="chatEyebrow" class="eyebrow">Conversation</span>
-              <h2 id="chatTitle">Choose a character</h2>
-              <p id="chatSubtitle">Select someone from the cast to begin.</p>
+              <div class="chat-title-row">
+                <h2 id="chatTitle">Choose a character</h2>
+                <span id="connectionStatus" class="connection is-idle" role="status" aria-live="polite">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span id="connectionLabel">Idle</span>
+                </span>
+              </div>
+              <div class="chat-sub-row">
+                <span id="modelBadge" class="model-pill">Model: Local LLM</span>
+                <span id="chatEyebrow" class="sr-only">Conversation</span>
+                <p id="chatSubtitle" class="chat-sub-text">Select someone to begin.</p>
+              </div>
             </div>
           </div>
+
           <div class="chat-actions">
             <select id="sessionSelect" class="session-select" aria-label="Chat session" hidden></select>
-            <button id="memoryButton" class="ghost-button" type="button" hidden>
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none">
-                <path d="M9.5 4.5a3.5 3.5 0 0 0-3.5 3.5c0 .7.2 1.3.5 1.9A3.2 3.2 0 0 0 4 13a3.3 3.3 0 0 0 2.1 3.1 3.2 3.2 0 0 0 5.4 2.4V5.2a3.5 3.5 0 0 0-2-.7Zm5 0a3.5 3.5 0 0 1 3.5 3.5c0 .7-.2 1.3-.5 1.9A3.2 3.2 0 0 1 20 13a3.3 3.3 0 0 1-2.1 3.1 3.2 3.2 0 0 1-5.4 2.4V5.2a3.5 3.5 0 0 1 2-.7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <button id="memoryButton" class="icon-pill" type="button" title="Memory" hidden>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M9.5 4.5a3.5 3.5 0 0 0-3.5 3.5c0 .7.2 1.3.5 1.9A3.2 3.2 0 0 0 4 13a3.3 3.3 0 0 0 2.1 3.1 3.2 3.2 0 0 0 5.4 2.4V5.2a3.5 3.5 0 0 0-2-.7Zm5 0a3.5 3.5 0 0 1 3.5 3.5c0 .7-.2 1.3-.5 1.9A3.2 3.2 0 0 1 20 13a3.3 3.3 0 0 1-2.1 3.1 3.2 3.2 0 0 1-5.4 2.4V5.2a3.5 3.5 0 0 1 2-.7Z"/>
               </svg>
-              <span id="memoryButtonLabel">Memory</span>
+              <span id="memoryButtonLabel" class="sr-only">Memory</span>
             </button>
-            <button id="newChatButton" class="ghost-button" type="button" hidden>
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none">
-                <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <button id="newChatButton" class="icon-pill" type="button" title="New chat" hidden>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M12 5v14M5 12h14" stroke-linecap="round"/>
               </svg>
-              <span id="newChatLabel">New chat</span>
+              <span id="newChatLabel" class="sr-only">New chat</span>
             </button>
-            <button id="deleteChatButton" class="ghost-button danger" type="button" hidden aria-label="Delete chat">
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none">
-                <path d="M5 7h14M9 7V5h6v2m-7 0 1 12h6l1-12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <button id="deleteChatButton" class="icon-pill danger" type="button" title="Delete chat" hidden>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M5 7h14M9 7V5h6v2m-7 0 1 12h6l1-12" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </button>
           </div>
@@ -84,69 +265,85 @@
 
         <div id="chatLog" class="chat-log" aria-live="polite">
           <div class="chat-empty">
-            <div class="empty-orbit" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none">
-                <path d="M12 3 4.5 7v10L12 21l7.5-4V7L12 3Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-                <path d="m4.8 7.2 7.2 4 7.2-4M12 11.2V21" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-              </svg>
-            </div>
+            <img class="empty-scene-card" src="/static/assets/elf_terrace.jpg" alt="Morning café terrace" />
             <h3>Pick a character</h3>
-            <p>Create a new character or choose someone from the sidebar to start a story.</p>
+            <p>Create a new character or choose someone from Characters to start a story.</p>
           </div>
         </div>
 
-        <form id="chatForm" class="composer" autocomplete="off">
-          <button id="photoToggleButton" class="photo-button" type="button" title="Attach scene render (/photo)" aria-pressed="false" disabled>
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none">
-              <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.3-1.8a1.5 1.5 0 0 1 1.2-.6h3a1.5 1.5 0 0 1 1.2.6L16 6h1.5A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-9Z" stroke="currentColor" stroke-width="1.7"/>
-              <circle cx="12" cy="12.8" r="3.2" stroke="currentColor" stroke-width="1.7"/>
-            </svg>
-          </button>
-          <label class="sr-only" for="messageInput">Message</label>
-          <textarea
-            id="messageInput"
-            rows="1"
-            maxlength="8000"
-            placeholder="Choose a character to start writing…"
-            aria-label="Message"
-            disabled
-          ></textarea>
-          <button id="sendButton" class="send-button" type="submit" aria-label="Send message" disabled>
-            <span id="sendButtonLabel">Send</span>
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none">
-              <path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
-        </form>
-      </section>
-
-      <aside class="panel gallery-panel" aria-labelledby="galleryTitle">
-        <header class="panel-head">
-          <div>
-            <span class="eyebrow">Scene renders</span>
-            <h2 id="galleryTitle">Gallery</h2>
+        <!-- Bottom Rounded Composer -->
+        <div class="composer-wrap">
+          <div id="emojiPopover" class="emoji-popover" hidden>
+            <button type="button" data-emoji="✨">✨</button>
+            <button type="button" data-emoji="😊">😊</button>
+            <button type="button" data-emoji="💜">💜</button>
+            <button type="button" data-emoji="☕">☕</button>
+            <button type="button" data-emoji="🌸">🌸</button>
+            <button type="button" data-emoji="🌙">🌙</button>
+            <button type="button" data-emoji="😄">😄</button>
+            <button type="button" data-emoji="😳">😳</button>
+            <button type="button" data-emoji="*smiles warmly*">*smiles*</button>
+            <button type="button" data-emoji="*looks out the window*">*looks*</button>
           </div>
-          <span id="imageCount" class="count">0 images</span>
-        </header>
 
-        <div id="gallery" class="gallery">
-          <div id="galleryGrid" class="gallery-grid"></div>
-          <div id="galleryEmpty" class="gallery-empty">
-            <div class="empty-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none">
-                <rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" stroke-width="1.5"/>
-                <circle cx="8.5" cy="9" r="1.5" fill="currentColor"/>
-                <path d="m4 17 4.5-4.5 3.5 3 3-2.5 5 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <form id="chatForm" class="composer" autocomplete="off">
+            <button id="emojiButton" class="composer-icon" type="button" title="Emoji & actions">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2" stroke-linecap="round"/>
+                <circle cx="9" cy="10" r="1" fill="currentColor"/>
+                <circle cx="15" cy="10" r="1" fill="currentColor"/>
               </svg>
-            </div>
-            <p>No scenes yet</p>
-            <span>Images appear here when the story calls for one.</span>
-          </div>
+            </button>
+
+            <button id="photoToggleButton" class="composer-icon photo-button" type="button" title="Generate scene illustration (/photo)" aria-pressed="false" disabled>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7">
+                <rect x="3" y="4" width="18" height="16" rx="3"/>
+                <circle cx="8.5" cy="9.5" r="1.5"/>
+                <path d="m4 17 4.8-4.8 3.5 3.5 2.7-2.2L20 17" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+
+            <label class="sr-only" for="messageInput">Message</label>
+            <textarea
+              id="messageInput"
+              rows="1"
+              maxlength="8000"
+              placeholder="Choose a character to start writing…"
+              aria-label="Message"
+              disabled
+            ></textarea>
+
+            <button id="sendButton" class="glow-purple-btn send-button" type="submit" aria-label="Send message" disabled>
+              <span id="sendButtonLabel">Send</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+              </svg>
+            </button>
+          </form>
         </div>
-      </aside>
+      </section>
     </main>
+
+    <!-- ==================== BOTTOM STATUS BAR ==================== -->
+    <footer class="bottom-statusbar">
+      <div class="gen-status-wrap" id="genStatusWrap">
+        <div class="gen-bar-track">
+          <div class="gen-bar-fill" id="genBarFill"></div>
+        </div>
+        <span class="gen-status-text" id="genStatusText" data-krp-i18n="status_ready">Ready · Local inference active</span>
+      </div>
+
+      <div class="footer-brand">
+        <svg class="flower-logo" viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true">
+          <path d="M12 2c1.8 0 3 2.1 2.2 4.3C16.2 5 18.6 5.6 19.2 7.2c.6 1.6-.9 3.6-3.1 4 2 .9 2.6 3.3 1.5 4.8-1.1 1.5-3.6 1.1-4.8-.9.2 2.3-1.4 4.1-3.1 3.9-1.7-.2-2.7-2.4-1.8-4.5-2.1 1.1-4.4.3-4.9-1.4-.5-1.7 1.1-3.6 3.3-3.9-1.9-1-2.4-3.4-1.2-4.8 1.2-1.4 3.6-.9 4.7 1.1C9.5 3.4 10.6 2 12 2z"/>
+        </svg>
+        <span>KoboldRP v1.0.0</span>
+      </div>
+    </footer>
   </div>
 
+  <!-- Create / Edit Character Modal -->
   <dialog id="createCharacterModal" class="modal" aria-labelledby="createCharacterTitle">
     <form id="createCharacterForm">
       <header class="modal-head">
@@ -155,32 +352,27 @@
           <h2 id="createCharacterTitle">Create Character</h2>
         </div>
         <button id="closeCreateModal" class="icon-button" type="button" aria-label="Close">
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none">
-            <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="m6 6 12 12M18 6 6 18" stroke-linecap="round"/>
           </svg>
         </button>
       </header>
-
       <div class="modal-body">
         <div id="modalError" class="form-error" role="alert" hidden></div>
-
         <label class="field">
           <span>Name</span>
-          <input id="characterName" name="name" type="text" maxlength="80" placeholder="Aria, the Silver Ranger" required>
+          <input id="characterName" name="name" type="text" maxlength="80" placeholder="Elara, Morning Café Elf" required>
         </label>
-
         <label class="field">
           <span>Description</span>
           <textarea id="characterDescription" name="description" rows="4" maxlength="4000" placeholder="Personality, appearance, values, speaking style…"></textarea>
           <small>Used as the character's system prompt. Up to 4,000 characters.</small>
         </label>
-
         <label class="field">
           <span>Initial scenario</span>
           <textarea id="characterScenario" name="initial_scenario" rows="4" maxlength="4000" placeholder="Where the story begins, the mood, what the character is doing…"></textarea>
           <small>Injected into the prompt before the conversation.</small>
         </label>
-
         <div class="avatar-field">
           <div id="avatarPreview" class="avatar avatar-xl fallback" aria-hidden="true">?</div>
           <div class="avatar-control">
@@ -190,16 +382,16 @@
           </div>
         </div>
       </div>
-
       <footer class="modal-actions">
-        <button id="cancelCreate" class="ghost-button" type="button">Cancel</button>
-        <button id="submitCharacter" class="primary-button" type="submit">
+        <button id="cancelCreate" class="ghost-pill" type="button">Cancel</button>
+        <button id="submitCharacter" class="glow-purple-btn" type="submit">
           <span id="submitCharacterLabel">Create character</span>
         </button>
       </footer>
     </form>
   </dialog>
 
+  <!-- Memory Modal -->
   <dialog id="memoryModal" class="modal" aria-labelledby="memoryModalTitle">
     <form id="memoryForm">
       <header class="modal-head">
@@ -208,8 +400,8 @@
           <h2 id="memoryModalTitle">Long-term Memory</h2>
         </div>
         <button id="closeMemoryModal" class="icon-button" type="button" aria-label="Close">
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none">
-            <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="m6 6 12 12M18 6 6 18" stroke-linecap="round"/>
           </svg>
         </button>
       </header>
@@ -222,11 +414,31 @@
         </label>
       </div>
       <footer class="modal-actions">
-        <button id="clearMemoryButton" class="ghost-button danger" type="button">Clear</button>
-        <button id="cancelMemoryButton" class="ghost-button" type="button">Cancel</button>
-        <button id="saveMemoryButton" class="primary-button" type="submit">Save memory</button>
+        <button id="clearMemoryButton" class="ghost-pill danger" type="button">Clear</button>
+        <button id="cancelMemoryButton" class="ghost-pill" type="button">Cancel</button>
+        <button id="saveMemoryButton" class="glow-purple-btn" type="submit">Save memory</button>
       </footer>
     </form>
+  </dialog>
+
+  <!-- Image Lightbox -->
+  <dialog id="imageLightbox" class="lightbox" aria-label="Scene preview">
+    <div class="lightbox-frame">
+      <div class="lightbox-bar">
+        <span id="lightboxCaption" class="lightbox-caption"></span>
+        <div class="lightbox-actions">
+          <a id="lightboxOpenLink" class="ghost-pill" target="_blank" rel="noopener noreferrer">Open original</a>
+          <button id="closeLightbox" class="icon-button" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="m6 6 12 12M18 6 6 18" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="lightbox-media">
+        <img id="lightboxImage" src="" alt="Scene preview">
+      </div>
+    </div>
   </dialog>
 
   <script src="/static/app.js" defer></script>

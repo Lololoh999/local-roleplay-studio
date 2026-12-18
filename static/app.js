@@ -5,6 +5,8 @@
   const WS_BASE = `${WS_PROTOCOL}//${window.location.host}/ws/chat`;
   const ACTIVE_CHAT_KEY = "localRoleplayStudio.activeChat.v1";
   const UI_LANG_KEY = "localRoleplayStudio.uiLanguage.v1";
+  const UI_THEME_KEY = "localRoleplayStudio.theme.v1";
+  const THEMES = ["violet", "sakura", "ember", "jade"];
   const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
   const FATAL_SOCKET_CODES = new Set([
     "session_required",
@@ -104,6 +106,30 @@
       avatar_too_large: "Avatar must be 5 MB or smaller.",
       not_connected_err: "The chat is not connected yet. Reconnecting…",
       send_failed_err: "The message could not be sent. Reconnecting…",
+      theme_violet: "Kobold Violet",
+      theme_ember: "Velvet Ember",
+      theme_sakura: "Sakura Dusk",
+      theme_jade: "Emerald Sanctum",
+      open_original: "Open original",
+      nav_chat: "Chat",
+      nav_characters: "Characters",
+      nav_gallery: "Gallery",
+      nav_settings: "Settings",
+      nav_about: "About",
+      local_mode_title: "Local Mode",
+      local_mode_desc: "All data stays on your PC",
+      showcase_default_mood: "Morning café · Warm sunrise",
+      settings_title: "Studio Settings",
+      pref_theme: "Visual Theme",
+      pref_theme_desc: "Switch glassmorphism accent palette",
+      pref_lang: "Interface Language",
+      pref_lang_desc: "English / Русский",
+      pref_model: "Active RP Model",
+      pref_tagger: "Scene Tagger",
+      local_badge: "Local",
+      about_desc: "100% private local roleplay platform powered by KoboldCpp, llama.cpp prompt tagging, and ComfyUI scene generation. All chats, memories, characters, and generated illustrations stay solely on your PC.",
+      status_ready: "Ready · Local inference active",
+      status_rendering: "Image generation... (~1–2 min)",
     },
     ru: {
       tagline: "Ваши персонажи, истории и локальный GPU",
@@ -195,6 +221,30 @@
       avatar_too_large: "Аватар не должен превышать 5 МБ.",
       not_connected_err: "Чат ещё не подключён. Переподключение…",
       send_failed_err: "Не удалось отправить сообщение. Переподключение…",
+      theme_violet: "Кобольд Виолет",
+      theme_ember: "Бархатный уголь",
+      theme_sakura: "Сумерки сакуры",
+      theme_jade: "Изумрудный зал",
+      open_original: "Открыть оригинал",
+      nav_chat: "Чат",
+      nav_characters: "Персонажи",
+      nav_gallery: "Галерея",
+      nav_settings: "Настройки",
+      nav_about: "О программе",
+      local_mode_title: "Локальный режим",
+      local_mode_desc: "Все данные остаются на вашем ПК",
+      showcase_default_mood: "Утреннее кафе · Тёплый рассвет",
+      settings_title: "Настройки студии",
+      pref_theme: "Визуальная тема",
+      pref_theme_desc: "Палитра неоновых акцентов стекла",
+      pref_lang: "Язык интерфейса",
+      pref_lang_desc: "English / Русский",
+      pref_model: "Активная RP модель",
+      pref_tagger: "Тэггер сцен",
+      local_badge: "Локально",
+      about_desc: "Полностью приватная локальная платформа ролевого чата на базе KoboldCpp, llama.cpp и ComfyUI. Все диалоги, память, персонажи и иллюстрации хранятся только на вашем ПК.",
+      status_ready: "Готово · Локальный режим активен",
+      status_rendering: "Генерация изображения... (~1–2 мин)",
     },
   };
 
@@ -206,6 +256,24 @@
     }
   } catch (error) {
     // ignore storage errors
+  }
+
+  let uiTheme = "violet";
+  try {
+    const savedTheme = localStorage.getItem(UI_THEME_KEY);
+    if (savedTheme && THEMES.includes(savedTheme)) {
+      uiTheme = savedTheme;
+    }
+  } catch (error) {
+    // ignore storage errors
+  }
+
+  function applyTheme(themeName) {
+    uiTheme = THEMES.includes(themeName) ? themeName : "violet";
+    document.documentElement.setAttribute("data-theme", uiTheme);
+    if (dom.themeLabel) {
+      dom.themeLabel.textContent = t(`theme_${uiTheme}`);
+    }
   }
 
   function t(key, vars = {}) {
@@ -256,6 +324,8 @@
 
   const dom = {
     brandTagline: document.getElementById("brandTagline"),
+    themeToggle: document.getElementById("themeToggle"),
+    themeLabel: document.getElementById("themeLabel"),
     langToggle: document.getElementById("langToggle"),
     connectionStatus: document.getElementById("connectionStatus"),
     connectionLabel: document.getElementById("connectionLabel"),
@@ -309,6 +379,11 @@
     memoryFieldLabel: document.getElementById("memoryFieldLabel"),
     memoryFieldHint: document.getElementById("memoryFieldHint"),
     memorySummaryInput: document.getElementById("memorySummaryInput"),
+    imageLightbox: document.getElementById("imageLightbox"),
+    lightboxImage: document.getElementById("lightboxImage"),
+    lightboxCaption: document.getElementById("lightboxCaption"),
+    lightboxOpenLink: document.getElementById("lightboxOpenLink"),
+    closeLightbox: document.getElementById("closeLightbox"),
   };
 
   let characters = [];
@@ -439,18 +514,33 @@
   function applyStaticTranslations() {
     document.documentElement.lang = uiLang;
     dom.langToggle.textContent = uiLang === "ru" ? "RU" : "EN";
+    applyTheme(uiTheme);
+    if (dom.lightboxOpenLink) {
+      dom.lightboxOpenLink.textContent = t("open_original");
+    }
     dom.brandTagline.textContent = t("tagline");
-    document.querySelector(".sidebar-head .eyebrow").textContent = t("your_cast");
-    document.getElementById("charactersTitle").textContent = t("characters");
-    document.querySelector("#openCreateModal span").textContent = t("create_character");
+    const castEyebrow = document.querySelector("#overlayCharacters .eyebrow");
+    if (castEyebrow) castEyebrow.textContent = t("your_cast");
+    const charTitleEl = document.getElementById("charactersTitle");
+    if (charTitleEl) charTitleEl.textContent = t("characters");
+    const createSpan = document.querySelector("#openCreateModal span");
+    if (createSpan) createSpan.textContent = t("create_character");
     dom.memoryButtonLabel.textContent = t("memory");
     dom.newChatLabel.textContent = t("new_chat");
     dom.photoToggleButton.title = t("photo_toggle_title");
     dom.sendButtonLabel.textContent = t("send");
-    document.querySelector(".gallery-panel .eyebrow").textContent = t("scene_renders");
-    document.getElementById("galleryTitle").textContent = t("gallery");
-    document.querySelector("#galleryEmpty p").textContent = t("no_scenes_yet");
-    document.querySelector("#galleryEmpty span").textContent = t("no_scenes_hint");
+    const galEyebrow = document.querySelector("#overlayGallery .eyebrow");
+    if (galEyebrow) galEyebrow.textContent = t("scene_renders");
+    const galTitleEl = document.getElementById("galleryTitle");
+    if (galTitleEl) galTitleEl.textContent = t("gallery");
+    const galEmptyP = document.querySelector("#galleryEmpty p");
+    if (galEmptyP) galEmptyP.textContent = t("no_scenes_yet");
+    const galEmptySpan = document.querySelector("#galleryEmpty span");
+    if (galEmptySpan) galEmptySpan.textContent = t("no_scenes_hint");
+    document.querySelectorAll("[data-krp-i18n]").forEach((el) => {
+      const k = el.getAttribute("data-krp-i18n");
+      if (k) el.textContent = t(k);
+    });
 
     // Modal labels
     const nameSpan = dom.characterName.previousElementSibling;
@@ -603,9 +693,10 @@
       return;
     }
 
-    for (const character of characters) {
+    characters.forEach((character, index) => {
       const isActive = activeCharacter?.id === character.id;
       const entry = makeElement("div", "character-entry");
+      entry.style.setProperty("--i", String(Math.min(index, 12)));
       const card = document.createElement("button");
       card.type = "button";
       card.className = `character-card${isActive ? " is-active" : ""}`;
@@ -652,7 +743,7 @@
       actions.append(editButton, deleteButton);
       entry.append(card, actions);
       dom.characterList.append(entry);
-    }
+    });
   }
 
   function renderSessionSelect() {
@@ -674,6 +765,30 @@
     dom.sessionSelect.hidden = characterSessions.length < 1;
   }
 
+  function updateShowcase(character) {
+    const img = document.getElementById("showcaseImage");
+    const nameEl = document.getElementById("showcaseName");
+    const moodEl = document.getElementById("showcaseMood");
+    if (!img) return;
+    const nextSrc = character?.avatar_url || "/static/assets/elf_showcase.jpg";
+    if (nameEl) {
+      nameEl.textContent = character?.name || "Elara";
+    }
+    if (moodEl) {
+      const rawDesc = String(character?.initial_scenario || character?.description || "").trim();
+      moodEl.textContent = rawDesc
+        ? rawDesc.slice(0, 48) + (rawDesc.length > 48 ? "…" : "")
+        : t("showcase_default_mood");
+    }
+    if (img.getAttribute("src") !== nextSrc) {
+      img.classList.add("is-dissolving");
+      setTimeout(() => {
+        img.src = nextSrc;
+        img.classList.remove("is-dissolving");
+      }, 200);
+    }
+  }
+
   function updateChatHeader() {
     if (!activeCharacter) {
       dom.chatEyebrow.textContent = t("conversation");
@@ -684,6 +799,7 @@
       dom.deleteChatButton.hidden = true;
       dom.sessionSelect.hidden = true;
       fillAvatar(dom.chatAvatar, null);
+      updateShowcase(null);
       return;
     }
 
@@ -700,6 +816,7 @@
     dom.deleteChatButton.hidden = !activeSessionId;
     renderSessionSelect();
     fillAvatar(dom.chatAvatar, activeCharacter);
+    updateShowcase(activeCharacter);
   }
 
   function clearChat() {
@@ -712,18 +829,66 @@
       .forEach((element) => element.remove());
   }
 
+  function renderFormattedText(container, text) {
+    container.replaceChildren();
+    const raw = String(text || "");
+    const parts = raw.split(/(\*[^*\n]{1,300}\*)/g);
+    for (const part of parts) {
+      if (part.length >= 3 && part.startsWith("*") && part.endsWith("*")) {
+        const em = document.createElement("em");
+        em.className = "rp-action";
+        em.textContent = part;
+        container.append(em);
+      } else if (part) {
+        container.append(document.createTextNode(part));
+      }
+    }
+  }
+
+  function openLightbox(url, caption = "") {
+    if (!dom.imageLightbox || !url) {
+      return;
+    }
+    dom.lightboxImage.src = url;
+    dom.lightboxCaption.textContent = caption || imageFilename({ url });
+    dom.lightboxOpenLink.href = url;
+    if (typeof dom.imageLightbox.showModal === "function") {
+      dom.imageLightbox.showModal();
+    } else {
+      dom.imageLightbox.setAttribute("open", "");
+    }
+  }
+
+  function closeLightbox() {
+    if (!dom.imageLightbox) {
+      return;
+    }
+    if (typeof dom.imageLightbox.close === "function") {
+      dom.imageLightbox.close();
+    } else {
+      dom.imageLightbox.removeAttribute("open");
+    }
+  }
+
   function createMessageNode(role, text, messageId = null) {
     const message = makeElement("article", `message ${role}`);
     if (messageId !== null && messageId !== undefined) {
       message.dataset.messageId = String(messageId);
     }
-    const metaRow = makeElement("div", "message-meta-row");
-    const meta = makeElement(
-      "div",
-      "message-meta",
+    const avatarNode = makeElement("div", "avatar avatar-sm fallback");
+    if (role === "assistant") {
+      fillAvatar(avatarNode, activeCharacter);
+    } else {
+      avatarNode.textContent = "Y";
+    }
+    const bubble = makeElement("div", "message-bubble");
+    const metaRow = makeElement("div", "message-meta");
+    const metaLabel = makeElement(
+      "span",
+      "",
       role === "user" ? t("you") : activeCharacter?.name || t("character"),
     );
-    metaRow.append(meta);
+    metaRow.append(metaLabel);
     if (messageId !== null && messageId !== undefined) {
       const delBtn = makeElement("button", "message-delete", "×");
       delBtn.type = "button";
@@ -734,8 +899,18 @@
       });
       metaRow.append(delBtn);
     }
-    const body = makeElement("div", "message-body", text);
-    message.append(metaRow, body);
+    const body = makeElement("div", "message-body");
+    renderFormattedText(body, text);
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    const timeEl = makeElement(
+      "div",
+      "message-time",
+      role === "user" ? `${hh}:${mm} ✓✓` : `${hh}:${mm}`,
+    );
+    bubble.append(metaRow, body, timeEl);
+    message.append(avatarNode, bubble);
     return message;
   }
 
@@ -783,7 +958,7 @@
     } else {
       const body = streamingElement.querySelector(".message-body");
       if (body) {
-        body.textContent = streamingText.trimStart();
+        renderFormattedText(body, streamingText.trimStart());
       }
     }
     scrollChat();
@@ -884,6 +1059,12 @@
     }
 
     link.href = url;
+    link.onclick = (event) => {
+      if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        openLightbox(url, data.tags || imageFilename(data));
+      }
+    };
     image.src = url;
     image.alt = data.tags ? `Generated scene: ${data.tags}` : "Generated scene";
     image.onerror = () => {
@@ -915,17 +1096,20 @@
     const name = activeCharacter?.name || t("character");
     const message = makeElement("article", "message assistant typing");
     message.setAttribute("aria-label", t("is_writing", { name }));
+    const avatarNode = makeElement("div", "avatar avatar-sm fallback");
+    fillAvatar(avatarNode, activeCharacter);
+    const bubble = makeElement("div", "message-bubble");
     const meta = makeElement(
       "div",
       "message-meta",
       t("is_writing", { name }),
     );
-    const body = makeElement("div", "message-body");
+    const body = makeElement("div", "message-body typing-dots");
     for (let index = 0; index < 3; index += 1) {
-      body.append(makeElement("span", "typing-dot"));
+      body.append(makeElement("span", ""));
     }
-
-    message.append(meta, body);
+    bubble.append(meta, body);
+    message.append(avatarNode, bubble);
     dom.chatLog.append(message);
     typingElement = message;
     scrollChat();
@@ -947,6 +1131,10 @@
       loadingCard.remove();
       loadingCard = null;
     }
+    const wrap = document.getElementById("genStatusWrap");
+    const txt = document.getElementById("genStatusText");
+    if (wrap) wrap.classList.remove("is-rendering");
+    if (txt) txt.textContent = t("status_ready");
     updateGalleryEmptyState();
   }
 
@@ -961,6 +1149,10 @@
 
   function showImageLoading() {
     finishImageLoading();
+    const wrap = document.getElementById("genStatusWrap");
+    const txt = document.getElementById("genStatusText");
+    if (wrap) wrap.classList.add("is-rendering");
+    if (txt) txt.textContent = t("status_rendering");
 
     const card = makeElement("div", "image-card skeleton-card");
     card.setAttribute("aria-label", t("rendering_scene"));
@@ -1012,6 +1204,12 @@
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.setAttribute("aria-label", "Open generated scene in a new tab");
+    link.addEventListener("click", (event) => {
+      if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        openLightbox(url, data.tags || imageFilename(data));
+      }
+    });
 
     const image = document.createElement("img");
     image.src = url;
@@ -1911,19 +2109,25 @@
 
   async function bootstrap() {
     try {
+      const cfg = await api("/api/ui-config");
       const hasSavedLang = Boolean(localStorage.getItem(UI_LANG_KEY));
-      if (!hasSavedLang) {
-        try {
-          const cfg = await api("/api/ui-config");
-          if (cfg?.ui_language === "ru" || cfg?.ui_language === "en") {
-            uiLang = cfg.ui_language;
-          }
-        } catch (error) {
-          // ignore if optional config endpoint fails
-        }
+      if (!hasSavedLang && (cfg?.ui_language === "ru" || cfg?.ui_language === "en")) {
+        uiLang = cfg.ui_language;
+      }
+      const modelBadge = document.getElementById("modelBadge");
+      const setModelEl = document.getElementById("settingsModelName");
+      const setTaggerEl = document.getElementById("settingsTaggerName");
+      if (modelBadge) {
+        modelBadge.textContent = `Model: ${cfg?.rp_model_name || "Local LLM"}`;
+      }
+      if (setModelEl) {
+        setModelEl.textContent = cfg?.rp_model_name || "Local LLM (KoboldCpp)";
+      }
+      if (setTaggerEl) {
+        setTaggerEl.textContent = cfg?.tagger_model_name || "Prompt Tagger (llama-server)";
       }
     } catch (error) {
-      // ignore localStorage access issues
+      // ignore if optional config endpoint fails
     }
     applyStaticTranslations();
 
@@ -1952,6 +2156,29 @@
   }
 
   function setupEvents() {
+    if (dom.themeToggle) {
+      dom.themeToggle.addEventListener("click", () => {
+        const nextIndex = (THEMES.indexOf(uiTheme) + 1) % THEMES.length;
+        applyTheme(THEMES[nextIndex]);
+        try {
+          localStorage.setItem(UI_THEME_KEY, uiTheme);
+        } catch (error) {
+          // ignore
+        }
+      });
+    }
+
+    if (dom.closeLightbox) {
+      dom.closeLightbox.addEventListener("click", closeLightbox);
+    }
+    if (dom.imageLightbox) {
+      dom.imageLightbox.addEventListener("click", (event) => {
+        if (event.target === dom.imageLightbox) {
+          closeLightbox();
+        }
+      });
+    }
+
     dom.langToggle.addEventListener("click", () => {
       uiLang = uiLang === "ru" ? "en" : "ru";
       try {
@@ -2080,6 +2307,103 @@
     });
   }
 
+  function setupKoboldExtras() {
+    const navBtns = Array.from(document.querySelectorAll("#sidebarNav .nav-item"));
+    const pill = document.getElementById("navActivePill");
+    const overlays = Array.from(document.querySelectorAll(".stage-overlay"));
+    const badge = document.getElementById("showcaseBadge");
+
+    function selectNav(key) {
+      let activeIdx = 0;
+      navBtns.forEach((btn, idx) => {
+        const match = btn.dataset.nav === key;
+        btn.classList.toggle("is-active", match);
+        if (match) activeIdx = idx;
+      });
+      if (pill) {
+        pill.style.transform = `translateY(${activeIdx * 48}px)`;
+      }
+      overlays.forEach((ov) => {
+        ov.classList.toggle("is-open", ov.dataset.overlay === key);
+      });
+      if (badge) {
+        badge.style.opacity = key === "chat" ? "1" : "0";
+      }
+    }
+
+    navBtns.forEach((btn) =>
+      btn.addEventListener("click", () => selectNav(btn.dataset.nav)),
+    );
+
+    // Clicking a character in Characters overlay cross-dissolves back to Chat showcase
+    if (dom.characterList) {
+      dom.characterList.addEventListener("click", (e) => {
+        if (e.target.closest(".character-card")) {
+          selectNav("chat");
+        }
+      });
+    }
+
+    // Emoji & quick RP action popover
+    const emojiBtn = document.getElementById("emojiButton");
+    const emojiPop = document.getElementById("emojiPopover");
+    if (emojiBtn && emojiPop) {
+      emojiBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        emojiPop.hidden = !emojiPop.hidden;
+      });
+      emojiPop.addEventListener("click", (e) => {
+        const pick = e.target.closest("[data-emoji]");
+        if (!pick || dom.messageInput.disabled) return;
+        const val = pick.dataset.emoji;
+        const sep = dom.messageInput.value && !dom.messageInput.value.endsWith(" ") ? " " : "";
+        dom.messageInput.value += sep + val;
+        resizeInput();
+        dom.messageInput.focus();
+        emojiPop.hidden = true;
+      });
+      document.addEventListener("click", () => {
+        emojiPop.hidden = true;
+      });
+    }
+
+    // Delicate glowing particle canvas
+    const pCanvas = document.getElementById("particleCanvas");
+    if (pCanvas) {
+      const ctx = pCanvas.getContext("2d");
+      const pts = Array.from({ length: 38 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1 + Math.random() * 2.1,
+        vx: (Math.random() - 0.5) * 0.00018,
+        vy: -0.00012 - Math.random() * 0.00022,
+        a: 0.25 + Math.random() * 0.55,
+      }));
+      function drawParticles() {
+        const w = (pCanvas.width = window.innerWidth);
+        const h = (pCanvas.height = window.innerHeight);
+        ctx.clearRect(0, 0, w, h);
+        for (const p of pts) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); }
+          if (p.x < -0.02) p.x = 1.02;
+          if (p.x > 1.02) p.x = -0.02;
+          const g = ctx.createRadialGradient(p.x * w, p.y * h, 0, p.x * w, p.y * h, p.r * 4.2);
+          g.addColorStop(0, `rgba(216, 180, 254, ${p.a})`);
+          g.addColorStop(1, "rgba(139, 92, 246, 0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(p.x * w, p.y * h, p.r * 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        requestAnimationFrame(drawParticles);
+      }
+      requestAnimationFrame(drawParticles);
+    }
+  }
+
   setupEvents();
+  setupKoboldExtras();
   bootstrap();
 })();

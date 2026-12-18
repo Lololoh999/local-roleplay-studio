@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KoboldRP — Менеджер</title>
+  <link rel="stylesheet" href="/static/launcher.css" />
+</head>
+<body>
+  <div class="bg-aurora" aria-hidden="true">
+    <div class="aurora-blob aurora-1"></div>
+    <div class="aurora-blob aurora-2"></div>
+    <div class="aurora-blob aurora-3"></div>
+    <canvas id="particle-canvas"></canvas>
+  </div>
+
+  <div class="app-shell">
+    <!-- Left Vertical Sidebar -->
+    <aside class="nav-rail" aria-label="Navigation">
+      <div class="brand-row">
+        <div class="brand-logo" title="KoboldRP">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2l2.35 6.85L21 11.2l-6.65 2.35L12 20.4l-2.35-6.85L3 11.2l6.65-2.35L12 2z" />
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <span class="brand-name">KoboldRP</span>
+          <span class="brand-tag" data-i18n="brand_sub">Менеджер движков</span>
+        </div>
+      </div>
+
+      <nav class="nav-items" id="nav-items">
+        <div class="nav-indicator" id="nav-indicator"></div>
+
+        <button class="nav-btn is-active" data-page="home" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
+          </svg>
+          <span data-i18n="nav_home">Обзор</span>
+        </button>
+
+        <button class="nav-btn" data-page="search" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+          <span data-i18n="nav_search">Модели</span>
+        </button>
+
+        <button class="nav-btn" data-page="engines" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z" />
+          </svg>
+          <span data-i18n="nav_engines">Движки</span>
+        </button>
+
+        <button class="nav-btn" data-page="settings" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3.2" />
+            <path d="M19.4 15a1.6 1.6 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.82-.33 1.6 1.6 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.6 1.6 0 0 0-1-1.51 1.6 1.6 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .33-1.82 1.6 1.6 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.6 1.6 0 0 0 1.51-1 1.6 1.6 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.6 1.6 0 0 0 1.82.33H9a1.6 1.6 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.6 1.6 0 0 0 1 1.51 1.6 1.6 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.33 1.82V9c.2.64.8 1.07 1.51 1.09H21a2 2 0 0 1 0 4h-.09a1.6 1.6 0 0 0-1.51 1z" />
+          </svg>
+          <span data-i18n="nav_settings">Настройки</span>
+        </button>
+      </nav>
+
+      <div class="rail-footer">
+        <div class="local-card">
+          <div class="local-card-top">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" width="15" height="15">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+            </svg>
+            <strong data-i18n="local_mode_title">Local Mode</strong>
+            <span class="dot-live"></span>
+          </div>
+          <p data-i18n="local_mode_desc">Все данные остаются на вашем ПК</p>
+        </div>
+        <button class="lang-pill" id="lang-toggle-btn" type="button">RU / EN</button>
+      </div>
+    </aside>
+
+    <!-- Cross-Dissolving Page Stack -->
+    <main class="view-stage">
+      <!-- ==================== HOME / OVERVIEW PAGE ==================== -->
+      <section class="page-view is-active" data-page="home">
+        <div class="home-grid">
+          <div class="home-left">
+            <!-- Original KoboldRP Showcase Hero Card -->
+            <div class="glass-card hero-card">
+              <img class="hero-art" src="/static/assets/elf_showcase.jpg" alt="" aria-hidden="true" />
+              <div class="hero-scrim" aria-hidden="true"></div>
+
+              <div class="hero-top">
+                <div class="hero-heading">
+                  <div class="status-title-row">
+                    <span class="hero-orb-dot" id="hero-orb-dot"></span>
+                    <h1 id="hero-title">KoboldRP готова</h1>
+                  </div>
+                  <p class="hero-sub" id="hero-sub">Определение конфигурации...</p>
+                </div>
+
+                <div class="hw-chip" id="home-hw-chip">
+                  <span class="hw-chip-dot"></span>
+                  <span id="home-hw-text">Определение железа...</span>
+                </div>
+              </div>
+
+              <div class="hero-bottom-nodes" id="hero-nodes">
+                <div class="node-pill" data-node="koboldcpp">
+                  <span class="node-dot"></span>
+                  <div>
+                    <strong>RP Чат</strong>
+                    <span class="node-port" data-node-port="koboldcpp">:5001</span>
+                  </div>
+                </div>
+                <div class="node-pill" data-node="llama_server">
+                  <span class="node-dot"></span>
+                  <div>
+                    <strong data-i18n="short_tagger">Тэггер</strong>
+                    <span class="node-port" data-node-port="llama_server">:5002</span>
+                  </div>
+                </div>
+                <div class="node-pill" data-node="comfyui">
+                  <span class="node-dot"></span>
+                  <div>
+                    <strong>ComfyUI</strong>
+                    <span class="node-port" data-node-port="comfyui">:8188</span>
+                  </div>
+                </div>
+                <div class="node-pill" data-node="fastapi">
+                  <span class="node-dot"></span>
+                  <div>
+                    <strong>Studio</strong>
+                    <span class="node-port" data-node-port="fastapi">:8000</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live System Telemetry Card -->
+            <div class="glass-card telemetry-card">
+              <div class="card-header-row">
+                <span class="card-label" data-i18n="telemetry_title">Нагрузка системы · live</span>
+                <div class="telemetry-legend">
+                  <span class="legend-item"><i class="leg-dot cpu"></i><span id="cpu-now-lbl">CPU 0%</span></span>
+                  <span class="legend-item"><i class="leg-dot ram"></i><span id="ram-now-lbl">RAM 0%</span></span>
+                  <button class="link-pill" id="goto-engines-btn" type="button">
+                    <span data-i18n="see_engines">К движкам</span> →
+                  </button>
+                </div>
+              </div>
+              <canvas id="spark-canvas"></canvas>
+            </div>
+          </div>
+
+          <div class="home-right">
+            <!-- GPU Mode Arc Gauge -->
+            <div class="glass-card dial-card">
+              <div class="card-header-row">
+                <span class="card-label" data-i18n="dial_title">Режим GPU</span>
+                <span class="mode-badge" id="dial-badge">AUTO</span>
+              </div>
+              <div class="dial-canvas-wrap">
+                <canvas id="dial-canvas" width="240" height="140"></canvas>
+              </div>
+              <p class="dial-desc" id="dial-desc">Автовыбор: RTX CUDA / AMD Vulkan / CPU</p>
+              <div class="segmented-pills" id="gpu-pills">
+                <button class="seg-pill is-active" data-gpu="auto" type="button">Auto</button>
+                <button class="seg-pill" data-gpu="cuda" type="button">CUDA</button>
+                <button class="seg-pill" data-gpu="vulkan" type="button">Vulkan</button>
+                <button class="seg-pill" data-gpu="cpu" type="button">CPU</button>
+              </div>
+            </div>
+
+            <!-- Quick Engine Tiles -->
+            <div class="glass-card tiles-card">
+              <div class="card-header-row">
+                <span class="card-label" data-i18n="tiles_title">Быстрые движки</span>
+              </div>
+              <div class="engine-tiles">
+                <button class="eng-tile" data-toggle-engine="koboldcpp" type="button">
+                  <div class="eng-tile-top">
+                    <span class="eng-dot"></span>
+                    <span class="eng-state" data-eng-state="koboldcpp">OFF</span>
+                  </div>
+                  <div class="eng-name">RP Чат</div>
+                  <div class="eng-sub">KoboldCpp</div>
+                </button>
+
+                <button class="eng-tile" data-toggle-engine="llama_server" type="button">
+                  <div class="eng-tile-top">
+                    <span class="eng-dot"></span>
+                    <span class="eng-state" data-eng-state="llama_server">OFF</span>
+                  </div>
+                  <div class="eng-name" data-i18n="short_tagger">Тэггер</div>
+                  <div class="eng-sub">llama-server</div>
+                </button>
+
+                <button class="eng-tile" data-toggle-engine="comfyui" type="button">
+                  <div class="eng-tile-top">
+                    <span class="eng-dot"></span>
+                    <span class="eng-state" data-eng-state="comfyui">OFF</span>
+                  </div>
+                  <div class="eng-name">ComfyUI</div>
+                  <div class="eng-sub" data-i18n="short_images">Картинки</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Launch Studio Card (clean single-line pills) -->
+            <div class="glass-card launch-card">
+              <div class="launch-top">
+                <div>
+                  <h3 data-i18n="launch_card_title">Открыть студию</h3>
+                  <p data-i18n="launch_card_desc">Запустить FastAPI и открыть ролевой чат.</p>
+                </div>
+                <button class="play-orb-btn" id="open-studio-orb" type="button" title="Открыть студию">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5.5v13l11-6.5-11-6.5z" />
+                  </svg>
+                </button>
+              </div>
+              <div class="launch-actions">
+                <button class="pill-glow-purple" id="open-studio-btn" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                  <span data-i18n="open_studio">Открыть студию</span>
+                </button>
+                <button class="pill-glass" id="auto-install-btn" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" />
+                  </svg>
+                  <span data-i18n="auto_install">Авто-установка</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MODELS SEARCH PAGE ==================== -->
+      <section class="page-view" data-page="search">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title" data-i18n="search_header">Каталог GGUF-моделей</h1>
+            <p class="page-subtitle" id="search-hw-hint">Подбор текстовых LLM и тэггеров с учётом вашей GPU</p>
+          </div>
+          <div class="preset-row" id="search-presets">
+            <button class="preset-chip" data-preset="recommended" type="button">
+              <span data-i18n="preset_fit">✨ Под мой ПК</span>
+            </button>
+            <button class="preset-chip" data-preset="rp" type="button">
+              <span data-i18n="preset_rp">🎭 Ролевые (RP)</span>
+            </button>
+            <button class="preset-chip" data-preset="tagger" type="button">
+              <span data-i18n="preset_tagger">🏷 Тэггер (Prompt)</span>
+            </button>
+            <button class="preset-chip" data-preset="ru" type="button">
+              <span data-i18n="preset_ru">🇷🇺 Русский RP</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-card search-toolbar">
+          <div class="search-input-row">
+            <div class="input-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" />
+              </svg>
+              <input id="search-query" type="text" placeholder="Qwen3, Mistral-Nemo, Stheno, BooruNL..." />
+            </div>
+            <button class="pill-glow-purple" id="search-submit-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="M20 20l-3.5-3.5" />
+              </svg>
+              <span data-i18n="search_button">Искать</span>
+            </button>
+          </div>
+
+          <div class="search-filters-row">
+            <div class="filter-group">
+              <span class="filter-caption" data-i18n="filter_size">Размер:</span>
+              <div class="pill-group" id="size-filter-pills">
+                <button class="mini-pill is-active" data-range="" type="button" data-i18n="size_any">Любой</button>
+                <button class="mini-pill" data-range="min:0,max:4B" type="button">≤ 4B</button>
+                <button class="mini-pill" data-range="min:4B,max:9.5B" type="button">5B–9B</button>
+                <button class="mini-pill" data-range="min:10B,max:15B" type="button">12B–14B</button>
+                <button class="mini-pill" data-range="min:16B,max:999B" type="button">20B+</button>
+              </div>
+            </div>
+
+            <div class="filter-group">
+              <span class="filter-caption" data-i18n="search_language">Язык:</span>
+              <div class="pill-group" id="lang-filter-pills">
+                <button class="mini-pill is-active" data-lang="any" type="button" data-i18n="lang_any">Все</button>
+                <button class="mini-pill" data-lang="ru" type="button">RU</button>
+                <button class="mini-pill" data-lang="en" type="button">EN</button>
+              </div>
+            </div>
+
+            <div class="filter-group">
+              <span class="filter-caption" data-i18n="search_sort">Сортировка:</span>
+              <div class="pill-group" id="sort-filter-pills">
+                <button class="mini-pill is-active" data-sort="downloads" type="button" data-i18n="sort_downloads">Скачивания</button>
+                <button class="mini-pill" data-sort="likes" type="button" data-i18n="sort_likes">Лайки</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="search-split">
+          <div class="glass-card models-list-card">
+            <div class="panel-top-row">
+              <span class="card-label" data-i18n="results_header">Найденные репозитории</span>
+              <span class="muted-text" id="search-status-text">Выберите пресет или введите запрос</span>
+            </div>
+            <div class="models-scroll" id="models-list"></div>
+          </div>
+
+          <div class="glass-card files-drawer-card" id="files-drawer">
+            <div class="drawer-content" id="drawer-inner">
+              <div class="panel-top-row">
+                <div>
+                  <span class="card-label" id="selected-repo-title" data-i18n="files_header">Файлы GGUF</span>
+                  <div class="muted-text" id="selected-repo-sub" data-i18n="files_select_repo">Кликните модель слева, чтобы выбрать квантизацию</div>
+                </div>
+              </div>
+
+              <div class="assign-box">
+                <span class="filter-caption" data-i18n="target_engine">Назначение при установке:</span>
+                <div class="segmented-pills" id="target-role-pills">
+                  <button class="seg-pill is-active" data-role="rp_model" type="button"><span data-i18n="role_rp">RP Чат (KoboldCpp)</span></button>
+                  <button class="seg-pill" data-role="boorunl_model" type="button"><span data-i18n="role_tagger">Тэггер промптов</span></button>
+                </div>
+
+                <div class="folder-pick-row">
+                  <input id="download-folder-input" type="text" placeholder="models" />
+                  <button class="pill-glass" id="download-folder-browse" type="button" data-i18n="browse">Обзор</button>
+                </div>
+
+                <label class="toggle-row compact">
+                  <span data-i18n="auto_assign_toggle">Автоматически подключить к движку после загрузки</span>
+                  <input type="checkbox" id="auto-assign-check" checked />
+                  <span class="toggle-switch"></span>
+                </label>
+              </div>
+
+              <div class="download-progress-card" id="download-progress-card" hidden>
+                <div class="dl-meta">
+                  <span id="dl-filename">...</span>
+                  <span id="dl-percent">0%</span>
+                </div>
+                <div class="dl-bar-track">
+                  <div class="dl-bar-fill" id="dl-bar-fill"></div>
+                </div>
+                <div class="dl-sub" id="dl-sub">0 MB / 0 MB</div>
+              </div>
+
+              <div class="files-scroll" id="files-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ENGINES PAGE ==================== -->
+      <section class="page-view" data-page="engines">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title" data-i18n="engines_header">Управление движками</h1>
+            <p class="page-subtitle" data-i18n="engines_subtitle">Запуск, остановка и журнал локальных сервисов</p>
+          </div>
+          <div class="header-actions">
+            <button class="pill-glow-purple" id="start-all-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5z" /></svg>
+              <span data-i18n="start_all">Запустить все</span>
+            </button>
+            <button class="pill-glass danger-hover" id="stop-all-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+              <span data-i18n="stop_all">Остановить все</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="engines-cards-grid" id="engines-cards-grid"></div>
+
+        <div class="glass-card log-card">
+          <div class="card-header-row">
+            <span class="card-label" data-i18n="logs_header">Журнал событий</span>
+            <button class="mini-pill" id="clear-logs-btn" type="button" data-i18n="clear_log">Очистить</button>
+          </div>
+          <pre class="log-terminal" id="log-terminal"></pre>
+        </div>
+      </section>
+
+      <!-- ==================== SETTINGS PAGE ==================== -->
+      <section class="page-view" data-page="settings">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title" data-i18n="settings_header">Настройки студии</h1>
+            <p class="page-subtitle" data-i18n="settings_subtitle">Пути к движкам, модели, порты и поведение лаунчера</p>
+          </div>
+          <button class="pill-glow-purple" id="save-settings-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              <path d="M5 13l4 4L19 7" />
+            </svg>
+            <span data-i18n="save_settings">Сохранить настройки</span>
+          </button>
+        </div>
+
+        <div class="settings-grid">
+          <div class="glass-card settings-card span-2">
+            <h3 class="settings-card-title" data-i18n="paths_header">Движки и выбранные модели</h3>
+
+            <div class="setting-field">
+              <div class="setting-label-col">
+                <label for="set-path-koboldcpp_exe" data-i18n="path_koboldcpp_exe">RP Чат — движок KoboldCpp (.exe)</label>
+                <span class="status-pill" id="status-koboldcpp_exe">○</span>
+              </div>
+              <div class="setting-input-row">
+                <input id="set-path-koboldcpp_exe" type="text" placeholder="tools\koboldcpp\koboldcpp.exe" />
+                <button class="pill-glass" data-browse="exe" data-target="set-path-koboldcpp_exe" type="button" data-i18n="browse">Обзор</button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <div class="setting-label-col">
+                <label for="set-path-rp_model" data-i18n="path_rp_model">Модель для RP чата (.gguf)</label>
+                <span class="status-pill" id="status-rp_model">○</span>
+              </div>
+              <div class="setting-input-row">
+                <input id="set-path-rp_model" type="text" placeholder="models\your-roleplay-model.gguf" />
+                <button class="pill-glass" data-browse="gguf" data-target="set-path-rp_model" type="button" data-i18n="browse">Обзор</button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <div class="setting-label-col">
+                <label for="set-path-llama_exe" data-i18n="path_llama_exe">Тэггер промптов — сервер llama.cpp (.exe)</label>
+                <span class="status-pill" id="status-llama_exe">○</span>
+              </div>
+              <div class="setting-input-row">
+                <input id="set-path-llama_exe" type="text" placeholder="tools\llama\llama-server.exe" />
+                <button class="pill-glass" data-browse="exe" data-target="set-path-llama_exe" type="button" data-i18n="browse">Обзор</button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <div class="setting-label-col">
+                <div>
+                  <label for="set-path-boorunl_model" data-i18n="path_tagger_model">Модель тэггера / анализатора сцен (.gguf)</label>
+                  <div class="field-hint" data-i18n="tagger_hint">Подойдёт любая компактная GGUF-модель для авто-тегов (BooruNL 0.8B, Qwen-GGUF и др.)</div>
+                </div>
+                <span class="status-pill" id="status-boorunl_model">○</span>
+              </div>
+              <div class="setting-input-row">
+                <input id="set-path-boorunl_model" type="text" placeholder="models\your-tagger-model.gguf" />
+                <button class="pill-glass" data-browse="gguf" data-target="set-path-boorunl_model" type="button" data-i18n="browse">Обзор</button>
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <div class="setting-label-col">
+                <label for="set-path-comfyui_path" data-i18n="path_comfyui_path">Генератор картинок — ComfyUI (main.py или .bat)</label>
+                <span class="status-pill" id="status-comfyui_path">○</span>
+              </div>
+              <div class="setting-input-row">
+                <input id="set-path-comfyui_path" type="text" placeholder="ComfyUI\main.py" />
+                <button class="pill-glass" data-browse="comfy" data-target="set-path-comfyui_path" type="button" data-i18n="browse">Обзор</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card settings-card">
+            <h3 class="settings-card-title" data-i18n="ports_header">Порты локальных сервисов</h3>
+            <div class="ports-grid">
+              <div class="port-item">
+                <label for="set-port-koboldcpp">RP Чат (KoboldCpp)</label>
+                <input id="set-port-koboldcpp" type="number" min="1" max="65535" />
+              </div>
+              <div class="port-item">
+                <label for="set-port-llama_server" data-i18n="port_tagger">Тэггер (llama-server)</label>
+                <input id="set-port-llama_server" type="number" min="1" max="65535" />
+              </div>
+              <div class="port-item">
+                <label for="set-port-comfyui">ComfyUI</label>
+                <input id="set-port-comfyui" type="number" min="1" max="65535" />
+              </div>
+              <div class="port-item">
+                <label for="set-port-fastapi" data-i18n="port_studio">Веб-студия (FastAPI)</label>
+                <input id="set-port-fastapi" type="number" min="1" max="65535" />
+              </div>
+            </div>
+            <p class="muted-text note-mt" data-i18n="settings_note">Изменения портов и путей применяются при следующем запуске движков.</p>
+          </div>
+
+          <div class="glass-card settings-card">
+            <h3 class="settings-card-title" data-i18n="behavior_header">Оборудование и поведение</h3>
+            <div class="setting-subblock">
+              <span class="filter-caption" data-i18n="gpu_backend_label">GPU-бэкенд</span>
+              <div class="segmented-pills" id="settings-gpu-pills">
+                <button class="seg-pill" data-set-gpu="auto" type="button">Auto</button>
+                <button class="seg-pill" data-set-gpu="cuda" type="button">CUDA</button>
+                <button class="seg-pill" data-set-gpu="vulkan" type="button">Vulkan</button>
+                <button class="seg-pill" data-set-gpu="cpu" type="button">CPU</button>
+              </div>
+            </div>
+
+            <label class="toggle-row">
+              <span data-i18n="minimize_to_tray">Сворачивать в трей при закрытии</span>
+              <input type="checkbox" id="set-minimize-tray" />
+              <span class="toggle-switch"></span>
+            </label>
+
+            <label class="toggle-row">
+              <span data-i18n="stop_engines_on_studio_close">Останавливать движки при закрытии студии</span>
+              <input type="checkbox" id="set-stop-close" />
+              <span class="toggle-switch"></span>
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Status Bar -->
+    <footer class="bottom-statusbar">
+      <div class="sb-left">
+        <span class="dot-live"></span>
+        <span id="sb-hw-text" data-i18n="local_status_line">Local Mode · Все данные и модели хранятся только на вашем ПК</span>
+      </div>
+      <div class="sb-right">
+        <svg class="flower-logo" viewBox="0 0 24 24" fill="currentColor" width="14" height="14">
+          <path d="M12 2c1.8 0 3 2.1 2.2 4.3C16.2 5 18.6 5.6 19.2 7.2c.6 1.6-.9 3.6-3.1 4 2 .9 2.6 3.3 1.5 4.8-1.1 1.5-3.6 1.1-4.8-.9.2 2.3-1.4 4.1-3.1 3.9-1.7-.2-2.7-2.4-1.8-4.5-2.1 1.1-4.4.3-4.9-1.4-.5-1.7 1.1-3.6 3.3-3.9-1.9-1-2.4-3.4-1.2-4.8 1.2-1.4 3.6-.9 4.7 1.1C9.5 3.4 10.6 2 12 2z"/>
+        </svg>
+        <span>KoboldRP v1.0.0</span>
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast-host" id="toast-host"></div>
+
+  <script src="/static/launcher.js"></script>
+</body>
+</html>
